@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Denvora Sentinel Icon">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="52%">
+      <stop offset="0%" stop-color="#12151B"/>
+      <stop offset="55%" stop-color="#060709"/>
+      <stop offset="100%" stop-color="#000000"/>
+    </radialGradient>
+    <linearGradient id="dUpper" x1="0%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#F1F3F6"/>
+      <stop offset="100%" stop-color="#DCE0E6"/>
+    </linearGradient>
+    <linearGradient id="dLower" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CACFD6"/>
+      <stop offset="100%" stop-color="#949BA6"/>
+    </linearGradient>
+    <linearGradient id="orbitTop" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9CA3AF" stop-opacity="0.1"/>
+      <stop offset="52%" stop-color="#F3F4F6" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="orbitBottom" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9CA3AF" stop-opacity="0.1"/>
+      <stop offset="52%" stop-color="#D1D5DB" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.15"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Pure black obsidian background -->
+  <rect width="1024" height="1024" fill="#000000"/>
+  <rect width="1024" height="1024" fill="url(#bgGlow)"/>
+
+  <!-- Sentinel Orbital Perimeter Arcs (expanded with clean breathing room around the D) -->
+  <g transform="translate(512, 512)">
+    <path d="M -85,-358 C 95,-412 315,-308 386,-122 C 414,-48 418,28 402,94 C 396,24 380,-40 348,-104 C 270,-252 84,-336 -85,-358 Z" fill="url(#orbitTop)"/>
+    <path d="M 96,358 C -86,414 -312,310 -384,124 C -412,50 -418,-26 -404,-92 C -396,-22 -380,44 -346,108 C -268,254 -80,336 96,358 Z" fill="url(#orbitBottom)"/>
+  </g>
+
+  <!-- Official Denvora Geometric "D" Mark (centered, scaled 5.4x from 100x100 space) -->
+  <g transform="translate(242, 242) scale(5.4)">
+    <!-- Upper bright white/platinum segment -->
+    <path d="M 16,19 L 22,13 L 54,13 A 30,30 0 0,1 84,43 L 84,45.5 L 67.5,45.5 L 67.5,43 A 13.5,13.5 0 0,0 54,29.5 L 32.5,29.5 L 32.5,53.5 L 16,70 Z" fill="url(#dUpper)"/>
+
+    <!-- Lower metallic silver-grey segment (uniform diagonal & horizontal gap) -->
+    <path d="M 67.5,54.5 L 84,54.5 L 84,57 A 30,30 0 0,1 54,87 L 20,87 Q 16,87 16,83 L 16,78.5 L 24,70.5 L 54,70.5 A 13.5,13.5 0 0,0 67.5,57 Z" fill="url(#dLower)"/>
+
+    <!-- Inner 4-point sparkle star (crisp vector, no clipped box) -->
+    <path d="M 48,38 Q 50.3,47.7 60,50 Q 50.3,52.3 48,62 Q 45.7,52.3 36,50 Q 45.7,47.7 48,38 Z" fill="#FFFFFF"/>
+  </g>
+</svg>
