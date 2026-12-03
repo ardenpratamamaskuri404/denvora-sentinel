@@ -9,14 +9,24 @@ Thanks for your interest in Denvora Sentinel.
 - Follow the [System Architecture](docs/SYSTEM-ARCHITECTURE.md).
 - Read the [Security Rules](docs/SECURITY-RULES.md).
 
+## Repository rules
+
+1. **English by default:** All source code, comments, documentation, commit messages, and pull requests must be written in clear English for an international audience.
+2. **Pull Requests required for `main`:** Never commit or push directly to `main`. All changes must be developed on a dedicated branch and merged into `main` via a Pull Request.
+3. **Commit every change:** Commit every addition, edit, bugfix, refactor, or documentation update promptly using small, focused commits (Conventional Commits recommended, e.g. `feat:`, `fix:`, `docs:`, `chore:`, `test:`, `security:`). Do not leave changes uncommitted across unrelated tasks.
+
 ## Contribution workflow
 
 1. Open or select an issue describing the change.
-2. Create a focused branch from the current development base.
-3. Implement the change with tests.
-4. Run formatting, tests, and relevant checks.
-5. Update documentation if behavior changes.
-6. Open a pull request describing motivation, implementation, tests, and limitations.
+2. Create a focused branch from `main` (e.g. `feat/cli-foundation`, `fix/redaction-edge-case`, `docs/roadmap-update`).
+3. Implement the change with tests and commit each logical step as you go.
+4. Run formatting, linting, and tests locally.
+5. Update documentation if behavior or CLI contracts change.
+6. Open a pull request into `main` describing motivation, implementation, tests, and known limitations.
+
+## License
+
+By contributing to Denvora Sentinel, you agree that your contributions will be licensed under the [Apache License 2.0](LICENSE).
 
 ## Code expectations
 

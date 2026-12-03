@@ -7,12 +7,13 @@
 
 ## Phase 0 — Product foundation
 
-**Target:** repository and technical baseline
+**Target:** repository, governance, and technical baseline
 
-- [ ] Confirm product name, command name, and license.
-- [ ] Create Go module and project skeleton.
-- [ ] Add linting, formatting, and test workflow.
-- [ ] Add configuration loading and validation.
+- [x] Confirm product name (`Denvora Sentinel`), command name (`dvs`), and license (`Apache-2.0`).
+- [x] Establish consistent brand assets (`assets/denvora-sentinel-*`) and Git PR/commit rules.
+- [ ] Create Go module (`go.mod`) and project skeleton (`cmd/dvs/main.go`).
+- [ ] Add linting, formatting, and cross-platform CI test workflow.
+- [ ] Add configuration loading (`.dvs.yaml` / env) and validation.
 - [ ] Implement `dvs version` and `dvs --help`.
 - [ ] Document build and local development steps.
 
@@ -77,6 +78,15 @@
 - [ ] Add retention and clear-history controls.
 
 **Exit criteria:** reports are sanitized, reproducible, and documented.
+
+## v0.7 — CI/CD, SARIF, and policy gates
+
+- [ ] Add SARIF 2.1.0 report output for GitHub Code Scanning and CI pipelines.
+- [ ] Implement configurable `--fail-on <severity>` threshold (exit code `3`).
+- [ ] Add `dvs history clear` and retention pruning commands.
+- [ ] Add `dvs init` to scaffold a project `.dvs.yaml` configuration.
+
+**Exit criteria:** CI pipelines can run `dvs` deterministically with reproducible SARIF/JSON output and documented exit codes.
 
 ## v0.8 — Quality and release candidate
 

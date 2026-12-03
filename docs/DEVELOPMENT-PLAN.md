@@ -4,8 +4,10 @@ This document turns the product roadmap into a practical implementation sequence
 
 ## 1. Working agreement
 
-- Keep `main` stable.
-- Use short feature branches.
+- **Never develop directly on `main`:** Keep `main` protected and release-ready. Every merge to `main` must go through a Pull Request.
+- **Commit every change:** Every addition, edit, fix, test, or documentation update must be committed promptly in focused, atomic commits (Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`, `security:`).
+- **English default:** Write all code, documentation, comments, commit messages, and PR descriptions in English for international usability.
+- **Apache-2.0 baseline:** All source files, rules, and docs follow the Apache License 2.0.
 - Make one focused change per pull request.
 - Add tests with each scanner rule.
 - Update docs when behavior or command syntax changes.
