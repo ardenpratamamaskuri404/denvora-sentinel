@@ -1,0 +1,112 @@
+# Product Roadmap
+
+**Product:** Denvora Sentinel  
+**Approach:** Deliver a small, reliable tool first; expand only when each stage is tested.
+
+> Version numbers below are planning milestones, not a promise that features already exist.
+
+## Phase 0 — Product foundation
+
+**Target:** repository and technical baseline
+
+- [ ] Confirm product name, command name, and license.
+- [ ] Create Go module and project skeleton.
+- [ ] Add linting, formatting, and test workflow.
+- [ ] Add configuration loading and validation.
+- [ ] Implement `dvs version` and `dvs --help`.
+- [ ] Document build and local development steps.
+
+**Exit criteria:** a clean cross-platform CLI skeleton builds and its tests pass.
+
+## v0.1 — CLI and TUI foundation
+
+- [ ] Add Cobra command structure.
+- [ ] Add Bubble Tea application shell.
+- [ ] Implement navigation and keyboard help.
+- [ ] Add dashboard using clearly labeled sample data.
+- [ ] Add terminal-size fallback behavior.
+- [ ] Define shared application service interfaces.
+
+**Exit criteria:** CLI commands and TUI launch reliably; no scanner results are fabricated.
+
+## v0.2 — Secret Scanner
+
+- [ ] Implement local directory traversal.
+- [ ] Implement file type and size safeguards.
+- [ ] Implement default exclusions.
+- [ ] Add initial documented secret rules.
+- [ ] Add redaction before output and storage.
+- [ ] Add JSON output.
+- [ ] Add positive, negative, and false-positive fixtures.
+
+**Exit criteria:** scanner detects its documented fixture patterns and never exposes full matched values.
+
+## v0.3 — Configuration Auditor
+
+- [ ] Select supported configuration formats.
+- [ ] Define narrowly scoped checks.
+- [ ] Add contextual explanations and remediation.
+- [ ] Add test fixtures for each rule.
+
+**Exit criteria:** all published configuration rules have tests and documented limitations.
+
+## v0.4 — Dependency Auditor
+
+- [ ] Support selected package manifests and lockfiles.
+- [ ] Define advisory data source and update behavior.
+- [ ] Add explicit online/offline modes.
+- [ ] Report advisory references and data freshness.
+
+**Exit criteria:** results distinguish vulnerable, not known vulnerable, and unavailable advisory data.
+
+## v0.5 — Code Security Analyzer
+
+- [ ] Select a limited set of supported languages.
+- [ ] Define pattern-based checks and confidence levels.
+- [ ] Add fixtures and known false-positive examples.
+- [ ] Clearly label heuristic results.
+
+**Exit criteria:** no rule claims exploitability from a weak pattern match alone.
+
+## v0.6 — Reporting and history
+
+- [ ] Finalize versioned JSON schema.
+- [ ] Add optional SQLite history.
+- [ ] Add scan detail and history views.
+- [ ] Add local HTML report export.
+- [ ] Add retention and clear-history controls.
+
+**Exit criteria:** reports are sanitized, reproducible, and documented.
+
+## v0.8 — Quality and release candidate
+
+- [ ] Cross-platform CI builds.
+- [ ] Performance and large-repository tests.
+- [ ] TUI tests across terminal sizes.
+- [ ] Documentation review.
+- [ ] Dependency and license review.
+- [ ] Threat model review.
+
+**Exit criteria:** known limitations and supported environments are documented.
+
+## v1.0 — Stable release
+
+- [ ] Stable CLI contract.
+- [ ] Stable report schema.
+- [ ] Installation instructions and release binaries.
+- [ ] Security policy and contribution guide.
+- [ ] Changelog and versioning process.
+- [ ] Public release notes.
+
+**Exit criteria:** users can install, run, interpret, and reproduce documented checks.
+
+## Long-term possibilities
+
+Consider only after v1.0:
+- Optional Python analysis worker for a concrete use case.
+- Additional language-specific rules.
+- Editor or CI integrations.
+- More report formats.
+- Plugin interfaces for trusted third-party scanners.
+
+Do not add a feature merely because it looks impressive in a dashboard. It must solve a defined user problem and meet the safety and quality requirements.
