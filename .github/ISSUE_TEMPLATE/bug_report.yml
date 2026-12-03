@@ -1,0 +1,34 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Denvora Sentinel
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! **Never include real secrets, private keys, or proprietary files.** If you found a security vulnerability in Sentinel itself, use [Private Vulnerability Reporting](https://github.com/ardenpratamamaskuri404/denvora-sentinel/security/advisories/new) instead.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Clear description of the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Commands, flags, or synthetic fixture steps to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "OS (Windows/Linux/macOS), dvs version, Go version"

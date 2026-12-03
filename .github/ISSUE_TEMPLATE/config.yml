@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/ardenpratamamaskuri404/denvora-sentinel/security/advisories/new
+    about: Report security vulnerabilities in Denvora Sentinel privately — never open a public issue.

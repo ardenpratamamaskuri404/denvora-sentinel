@@ -6,9 +6,10 @@ During early development, security fixes are applied to the latest development v
 
 ## Reporting a vulnerability
 
-Please do not publish sensitive vulnerability details in a public issue.
+Please do not publish sensitive vulnerability details in a public issue or pull request.
 
-Use the repository's private vulnerability reporting feature if enabled. Otherwise, contact the maintainers through a verified private channel listed in the repository profile.
+Report security vulnerabilities privately through GitHub Security Advisories:
+- **Private Vulnerability Reporting:** https://github.com/ardenpratamamaskuri404/denvora-sentinel/security/advisories/new
 
 Include:
 - A concise description of the issue.
