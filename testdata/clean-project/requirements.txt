@@ -1,0 +1,2 @@
+# Clean pinned sample dependencies with no offline snapshot advisories
+pytest==8.3.4
