@@ -54,9 +54,12 @@ func Open(dbPath string) (*Store, error) {
 	if dbPath != ":memory:" {
 		dir := filepath.Dir(dbPath)
 		if dir != "." && dir != "" {
-			if err := os.MkdirAll(dir, 0o750); err != nil {
+			if err := os.MkdirAll(dir, 0o700); err != nil {
 				return nil, fmt.Errorf("create history directory %q: %w", dir, err)
 			}
+		}
+		if f, err := os.OpenFile(dbPath, os.O_CREATE|os.O_RDWR, 0o600); err == nil { // #nosec G304 -- dbPath is configured sentinel history DB path.
+			_ = f.Close()
 		}
 	}
 
