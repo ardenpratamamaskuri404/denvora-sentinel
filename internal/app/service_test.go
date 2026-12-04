@@ -48,6 +48,26 @@ func TestLocalServiceScansRealFixturesAndUpdatesSnapshot(t *testing.T) {
 	}
 }
 
+func TestLocalServiceRunsDepsModuleOffline(t *testing.T) {
+	depsDir := filepath.Join("..", "..", "testdata", "sample-deps")
+	svc, err := NewLocalService(depsDir, config.Result{Config: config.Default()})
+	if err != nil {
+		t.Fatalf("NewLocalService failed: %v", err)
+	}
+
+	rep, err := svc.StartScan(context.Background(), ScanRequest{
+		Target:  depsDir,
+		Modules: []string{"deps"},
+		Offline: true,
+	})
+	if err != nil {
+		t.Fatalf("StartScan deps failed: %v", err)
+	}
+	if !rep.Scan.Offline || rep.Summary.TotalFindings != 6 {
+		t.Fatalf("expected offline=true and 6 findings, got offline=%t findings=%d", rep.Scan.Offline, rep.Summary.TotalFindings)
+	}
+}
+
 func TestPreviewServiceMarksSampleDataAndDoesNotFabricateScans(t *testing.T) {
 	svc := NewPreviewService(".", config.Result{Config: config.Default()})
 
