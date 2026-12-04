@@ -25,6 +25,7 @@ const (
 	TabDashboard Tab = iota
 	TabFindings
 	TabScans
+	TabDomain
 	TabModules
 	TabReports
 	TabSettings
@@ -34,6 +35,7 @@ var tabTitles = []string{
 	"Dashboard",
 	"Findings",
 	"Scans",
+	"Domain",
 	"Modules",
 	"Reports",
 	"Settings",
@@ -57,21 +59,23 @@ type scanAttemptMsg struct {
 
 // Model is the root Bubble Tea application model.
 type Model struct {
-	ctx        context.Context
-	svc        app.Service
-	version    string
-	theme      styles.Theme
-	activeTab  Tab
-	width      int
-	height     int
-	showHelp   bool
-	searching  bool
-	showDetail bool
-	cursor     int
-	search     textinput.Model
-	snapshot   app.DashboardSnapshot
-	statusMsg  string
-	errMsg     string
+	ctx           context.Context
+	svc           app.Service
+	version       string
+	theme         styles.Theme
+	activeTab     Tab
+	width         int
+	height        int
+	showHelp      bool
+	searching     bool
+	domainEditing bool
+	showDetail    bool
+	cursor        int
+	search        textinput.Model
+	domainInput   textinput.Model
+	snapshot      app.DashboardSnapshot
+	statusMsg     string
+	errMsg        string
 }
 
 // New constructs an initialized TUI Model ready for Bubble Tea execution or testing.
@@ -84,14 +88,20 @@ func New(ctx context.Context, svc app.Service, versionStr string, noColor bool) 
 	ti.CharLimit = 80
 	ti.Width = 36
 
+	di := textinput.New()
+	di.Placeholder = "Enter domain or URL (e.g. example.com or https://...)..."
+	di.CharLimit = 200
+	di.Width = 48
+
 	return Model{
-		ctx:     ctx,
-		svc:     svc,
-		version: versionStr,
-		theme:   styles.NewTheme(noColor),
-		width:   100,
-		height:  30,
-		search:  ti,
+		ctx:         ctx,
+		svc:         svc,
+		version:     versionStr,
+		theme:       styles.NewTheme(noColor),
+		width:       100,
+		height:      30,
+		search:      ti,
+		domainInput: di,
 	}
 }
 
@@ -117,6 +127,20 @@ func (m Model) attemptScanCmd() tea.Cmd {
 		}
 		_, err := m.svc.StartScan(m.ctx, app.ScanRequest{
 			Target: m.snapshot.Target,
+		})
+		return scanAttemptMsg{err: err}
+	}
+}
+
+func (m Model) attemptDomainScanCmd(raw string) tea.Cmd {
+	target := strings.TrimSpace(raw)
+	return func() tea.Msg {
+		if m.svc == nil {
+			return scanAttemptMsg{err: errors.New("application service unavailable")}
+		}
+		_, err := m.svc.StartScan(m.ctx, app.ScanRequest{
+			Target:  target,
+			Modules: []string{"domain"},
 		})
 		return scanAttemptMsg{err: err}
 	}
@@ -151,9 +175,33 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.searching {
 			return m.handleSearchKey(msg)
 		}
+		if m.domainEditing {
+			return m.handleDomainInputKey(msg)
+		}
 		return m.handleKey(msg)
 	}
 	return m, nil
+}
+
+func (m Model) handleDomainInputKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.Type {
+	case tea.KeyEsc:
+		m.domainEditing = false
+		m.domainInput.Blur()
+		return m, nil
+	case tea.KeyEnter:
+		val := strings.TrimSpace(m.domainInput.Value())
+		m.domainEditing = false
+		m.domainInput.Blur()
+		if val == "" {
+			return m, nil
+		}
+		m.statusMsg = "Inspecting domain/URL: " + styles.SanitizeText(val)
+		return m, m.attemptDomainScanCmd(val)
+	}
+	var cmd tea.Cmd
+	m.domainInput, cmd = m.domainInput.Update(msg)
+	return m, cmd
 }
 
 func (m Model) handleSearchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -244,6 +292,13 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.searching = true
 		m.showDetail = false
 		m.search.Focus()
+		return m, textinput.Blink
+
+	case "d":
+		m.activeTab = TabDomain
+		m.domainEditing = true
+		m.showDetail = false
+		m.domainInput.Focus()
 		return m, textinput.Blink
 
 	case "r":

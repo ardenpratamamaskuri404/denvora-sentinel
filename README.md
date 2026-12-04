@@ -17,7 +17,7 @@
 
 **Denvora Sentinel** (`dvs`) is an open-source, cross-platform cybersecurity toolkit designed to inspect local software repositories, surface risky configuration or dependency patterns, detect exposed secrets, and evaluate domain/URL safety across transparent defensive engines — directly from your terminal.
 
-> **Project Status:** **Active `v0.4` baseline** (`Phase 0`, `v0.1` CLI/TUI shell, `v0.2` Secret Scanner, `v0.3` Configuration Auditor, and `v0.4` Dependency Auditor implemented). Upcoming milestones (`v0.5`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md) and audited in [docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md).
+> **Project Status:** **Active `v0.5` baseline** (`Phase 0`, `v0.1` CLI/TUI shell, `v0.2` Secret Scanner, `v0.3` Configuration Auditor, `v0.4` Dependency Auditor, and `v0.5` Domain & URL Safety Inspector implemented). Upcoming milestones (`v0.6`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md) and audited in [docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md).
 
 ---
 
@@ -51,7 +51,7 @@ Read the full walkthrough in [docs/USAGE-AND-WORKFLOW.md](docs/USAGE-AND-WORKFLO
 | **Secret Scanner** | Detect exposed tokens, API keys, and private key indicators in local files with strict redaction | `v0.2` | Implemented |
 | **Configuration Auditor** | Inspect `.env`, Docker/Compose, and app configs for risky security defaults | `v0.3` | Implemented |
 | **Dependency Auditor** | Check manifests and lockfiles against security advisories with explicit `--offline` support | `v0.4` | Implemented |
-| **Domain & URL Safety Inspector** | Multi-engine domain/URL safety verdict (`SAFE`/`CAUTION`/`RISKY`) + passive tech stack fingerprinting | `v0.5` | Planned |
+| **Domain & URL Safety Inspector** | Multi-engine domain/URL safety verdict (`SAFE`/`CAUTION`/`RISKY`) + passive tech stack fingerprinting | `v0.5` | Implemented |
 | **Code & Git History Analyzer** | Scoped pattern checks with heuristic confidence labels plus Git commit-history leak scanning | `v0.6` | Planned |
 | **Reporting, History & Policy** | JSON `1.0.0` (active), pure-Go SQLite history, local HTML, SARIF 2.1.0, `--fail-on` CI gates | `v0.2` / `v0.7` | Partial |
 | **Cybersecurity Suite Expansion** | AST SAST & SBOM (`v1.5`), IaC/Cloud CSPM (`v2.0`), Host Hardening/YARA/Logs (`v2.5`), Plugin SDK (`v3.0`) | `v1.5`–`v3.0` | Long-term |
@@ -107,7 +107,7 @@ Denvora Sentinel follows a disciplined, milestone-driven release strategy where 
 | **v0.2** | Secret Scanner *(Done)* | Safe local walker, binary/size/symlink guards, RE2 rules, redaction pipeline, JSON schema v1 |
 | **v0.3** | Configuration Auditor *(Done)* | Narrowly scoped Docker/Compose/`.env`/app config checks with contextual remediation & fixtures |
 | **v0.4** | Dependency Auditor *(Done)* | Manifest/lockfile parsing, explicit online/offline advisory resolution & freshness metadata |
-| **v0.5** | Domain & URL Safety | Multi-engine domain/URL safety check (`Lexical`, `DNS`, `RDAP`, `TLS`, `HTTP`, `Tech Fingerprint`) |
+| **v0.5** | Domain & URL Safety *(Done)* | Multi-engine domain/URL safety check (`Lexical`, `DNS`, `RDAP`, `TLS`, `HTTP`, `Tech Fingerprint`) |
 | **v0.6** | Code & Git History | Scoped language rules with heuristic labeling + `dvs git-history` commit leak scanning |
 | **v0.7** | History, HTML & SARIF | Pure-Go SQLite history, HTML reports, SARIF 2.1.0, `--fail-on` CI gates, `dvs init` |
 | **v0.8** | Release Candidate | Large-repo benchmarks, multi-size TUI verification, cross-platform release builds, threat review |

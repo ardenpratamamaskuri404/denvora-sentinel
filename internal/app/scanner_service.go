@@ -17,6 +17,7 @@ import (
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/rules"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/configaudit"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/deps"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/domain"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/engine"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/secrets"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/version"
@@ -93,7 +94,7 @@ func (s *LocalService) Modules() []ModuleDescriptor {
 			ID:              "domain",
 			Name:            "Domain & URL Safety",
 			TargetVersion:   "v0.5",
-			Status:          ModulePlanned,
+			Status:          ModuleImplemented,
 			Description:     "Multi-engine safety verdict (Lexical, DNS, RDAP, TLS, HTTP, Tech Fingerprint).",
 			SupportedInputs: []string{"Domain names", "HTTP/HTTPS URLs"},
 		},
@@ -141,8 +142,14 @@ func (s *LocalService) Snapshot(_ context.Context) (DashboardSnapshot, error) {
 	if s.lastReport != nil {
 		snap.Summary = s.lastReport.Summary
 		snap.Findings = append([]findings.Finding(nil), s.lastReport.Findings...)
-		snap.Notice = fmt.Sprintf("Last scan %s completed (%d findings across %d files).",
-			s.lastReport.Scan.ID, s.lastReport.Summary.TotalFindings, s.lastReport.Summary.FilesScanned)
+		snap.DomainAssessment = s.lastReport.DomainAssessment
+		if s.lastReport.DomainAssessment != nil {
+			snap.Notice = fmt.Sprintf("Domain %s assessed: %s (risk score %d/100).",
+				s.lastReport.DomainAssessment.Target, s.lastReport.DomainAssessment.Verdict, s.lastReport.DomainAssessment.RiskScore)
+		} else {
+			snap.Notice = fmt.Sprintf("Last scan %s completed (%d findings across %d files).",
+				s.lastReport.Scan.ID, s.lastReport.Summary.TotalFindings, s.lastReport.Summary.FilesScanned)
+		}
 	} else {
 		snap.Notice = "Ready — press r to run local security scanners (no fabricated findings)."
 	}
@@ -164,20 +171,22 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 	runSecrets := slices.Contains(selected, "secrets")
 	runConfig := slices.Contains(selected, "audit-config")
 	runDeps := slices.Contains(selected, "deps")
-	if !runSecrets && !runConfig && !runDeps {
+	runDomain := slices.Contains(selected, "domain")
+	if !runSecrets && !runConfig && !runDeps && !runDomain {
 		return findings.Report{}, fmt.Errorf("no implemented modules selected: %w", ErrNotImplemented)
 	}
 
 	offline := req.Offline || s.cfg.Config.Scan.Offline
 	started := time.Now().UTC()
 	var (
-		resolvedTarget string
-		activeModules  []string
-		filesScanned   int
-		filesSkipped   int
-		allFindings    = []findings.Finding{}
-		allDiags       = []findings.Diagnostic{}
-		seenIDs        = make(map[string]struct{})
+		resolvedTarget   string
+		activeModules    []string
+		filesScanned     int
+		filesSkipped     int
+		domainAssessment *findings.DomainAssessment
+		allFindings      = []findings.Finding{}
+		allDiags         = []findings.Diagnostic{}
+		seenIDs          = make(map[string]struct{})
 	)
 
 	mergeFindings := func(list []findings.Finding) {
@@ -255,6 +264,30 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 		mergeFindings(res.Findings)
 	}
 
+	if runDomain {
+		parsedEngines, err := domain.ParseEngines(req.Engines)
+		if err != nil {
+			return findings.Report{}, err
+		}
+		domRes, err := domain.Inspect(ctx, target, domain.InspectorConfig{
+			Kind:    domain.TargetKind(req.DomainKind),
+			Offline: offline,
+			Engines: parsedEngines,
+			Timeout: req.Timeout,
+		})
+		if err != nil {
+			return findings.Report{}, err
+		}
+		if resolvedTarget == "" {
+			resolvedTarget = domRes.Assessment.Target
+		}
+		assessCopy := domRes.Assessment
+		domainAssessment = &assessCopy
+		activeModules = append(activeModules, "domain")
+		allDiags = append(allDiags, domRes.Diagnostics...)
+		mergeFindings(domRes.Findings)
+	}
+
 	engine.SortFindings(allFindings)
 	finished := time.Now().UTC()
 
@@ -283,10 +316,11 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 			Version:        verInfo.Version,
 			RuleSetVersion: s.scanner.RuleSetVersion(),
 		},
-		Scan:        scanMeta,
-		Summary:     summary,
-		Findings:    allFindings,
-		Diagnostics: allDiags,
+		Scan:             scanMeta,
+		Summary:          summary,
+		DomainAssessment: domainAssessment,
+		Findings:         allFindings,
+		Diagnostics:      allDiags,
 	}
 
 	s.mu.Lock()

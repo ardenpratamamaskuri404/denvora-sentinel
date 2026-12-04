@@ -68,6 +68,34 @@ func TestLocalServiceRunsDepsModuleOffline(t *testing.T) {
 	}
 }
 
+func TestLocalServiceRunsDomainModuleOffline(t *testing.T) {
+	svc, err := NewLocalService(".", config.Result{Config: config.Default()})
+	if err != nil {
+		t.Fatalf("NewLocalService failed: %v", err)
+	}
+
+	rep, err := svc.StartScan(context.Background(), ScanRequest{
+		Target:     "paypa1.com",
+		Modules:    []string{"domain"},
+		DomainKind: "domain",
+		Offline:    true,
+	})
+	if err != nil {
+		t.Fatalf("StartScan domain failed: %v", err)
+	}
+	if rep.DomainAssessment == nil || rep.DomainAssessment.Verdict != "RISKY" {
+		t.Fatalf("expected RISKY domain assessment, got %+v", rep.DomainAssessment)
+	}
+
+	snap, err := svc.Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.DomainAssessment == nil || snap.DomainAssessment.Target != "paypa1.com" {
+		t.Fatalf("expected Snapshot to store DomainAssessment, got %+v", snap.DomainAssessment)
+	}
+}
+
 func TestPreviewServiceMarksSampleDataAndDoesNotFabricateScans(t *testing.T) {
 	svc := NewPreviewService(".", config.Result{Config: config.Default()})
 

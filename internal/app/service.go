@@ -8,6 +8,7 @@ package app
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/config"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
@@ -45,18 +46,22 @@ type ScanRequest struct {
 	NoHistory   bool
 	ShowContext bool
 	FailOn      findings.Severity
+	DomainKind  string
+	Engines     []string
+	Timeout     time.Duration
 }
 
 // DashboardSnapshot holds the state rendered by the TUI and status commands.
 type DashboardSnapshot struct {
-	Target          string
-	UsingSampleData bool
-	Notice          string
-	Config          config.Result
-	Summary         findings.Summary
-	RecentScans     []findings.Scan
-	Findings        []findings.Finding
-	Modules         []ModuleDescriptor
+	Target           string
+	UsingSampleData  bool
+	Notice           string
+	Config           config.Result
+	Summary          findings.Summary
+	RecentScans      []findings.Scan
+	Findings         []findings.Finding
+	Modules          []ModuleDescriptor
+	DomainAssessment *findings.DomainAssessment
 }
 
 // Service is the shared application core boundary used by both CLI and TUI.

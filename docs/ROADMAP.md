@@ -64,15 +64,15 @@
 
 ## v0.5 — Domain & URL Safety Multi-Engine Inspector
 
-- [ ] Add `dvs domain <domain>` and `dvs url <url>` commands plus TUI domain/URL inspection view.
-- [ ] Build modular inspection engines:
+- [x] Add `dvs domain <domain>` and `dvs url <url>` commands plus TUI domain/URL inspection view.
+- [x] Build modular inspection engines:
   - Lexical & phishing heuristics (`--offline` capable: IDN homograph `xn--`, typosquatting similarity, suspicious URL structure).
-  - DNS & email authentication engine (`A`/`AAAA`/`MX`/`NS`/`TXT`, DNSSEC, `SPF`, `DMARC`).
+  - DNS & email authentication engine (`A`/`AAAA`/`MX`/`NS`/`TXT`, `SPF`, `DMARC`, infra provider clues).
   - RDAP domain-age & registrar engine (flag newly registered high-risk domains).
   - TLS/SSL certificate engine (expiry, SANs, issuer, weak TLS `1.0`/`1.1` detection).
   - Safe HTTP headers, redirect chain & passive technology fingerprint engine (`Server`/CDN/framework clues without JS execution or payload downloads).
-- [ ] Enforce SSRF private-IP redirect guards, strict timeouts, and honest `SAFE` / `CAUTION` / `RISKY` verdict scoring.
-- [ ] Add fixture-driven offline/mocked tests for every engine.
+- [x] Enforce SSRF private-IP redirect guards, strict timeouts, and honest `SAFE` / `CAUTION` / `RISKY` verdict scoring.
+- [x] Add fixture-driven offline/mocked tests for every engine.
 
 **Exit criteria:** users can assess whether a domain or URL is safe to open, inspect per-engine verdicts and passive tech stack clues, and run `--offline` lexical checks safely.
 

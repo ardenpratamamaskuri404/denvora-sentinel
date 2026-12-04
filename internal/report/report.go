@@ -89,7 +89,19 @@ func WriteText(w io.Writer, rep findings.Report, opts TextOptions) error {
 	fmt.Fprintf(&b, "Denvora Sentinel Scan Summary (%s)\n", rep.Scan.ID)
 	fmt.Fprintf(&b, "Target:   %s\n", styles.SanitizeText(rep.Scan.Target))
 	fmt.Fprintf(&b, "Modules:  %s\n", strings.Join(rep.Scan.Modules, ", "))
-	fmt.Fprintf(&b, "Files:    %d scanned, %d skipped (%dms)\n", rep.Summary.FilesScanned, rep.Summary.FilesSkipped, rep.Scan.DurationMs)
+	if rep.DomainAssessment != nil {
+		da := rep.DomainAssessment
+		fmt.Fprintf(&b, "Verdict:  %s (risk score %d/100)\n", styles.SanitizeText(da.Verdict), da.RiskScore)
+		if da.FinalURL != "" && da.FinalURL != da.Target {
+			fmt.Fprintf(&b, "FinalURL: %s\n", styles.SanitizeText(da.FinalURL))
+		}
+		if len(da.ResolvedIPs) > 0 {
+			fmt.Fprintf(&b, "IPs:      %s\n", styles.SanitizeText(strings.Join(da.ResolvedIPs, ", ")))
+		}
+		writeDomainAssessmentText(&b, da, opts.Verbose)
+	} else {
+		fmt.Fprintf(&b, "Files:    %d scanned, %d skipped (%dms)\n", rep.Summary.FilesScanned, rep.Summary.FilesSkipped, rep.Scan.DurationMs)
+	}
 	fmt.Fprintf(
 		&b,
 		"Findings: %d total (critical=%d, high=%d, medium=%d, low=%d, info=%d)\n",
@@ -136,4 +148,24 @@ func WriteText(w io.Writer, rep findings.Report, opts TextOptions) error {
 
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+func writeDomainAssessmentText(b *strings.Builder, da *findings.DomainAssessment, verbose bool) {
+	if len(da.Engines) > 0 {
+		b.WriteString("\nInspection Engines:\n")
+		for _, eng := range da.Engines {
+			fmt.Fprintf(b, "  - %-8s [%-11s] %s\n", eng.Name, eng.Status, styles.SanitizeText(eng.Summary))
+			if verbose {
+				for _, det := range eng.Details {
+					fmt.Fprintf(b, "      %s\n", styles.SanitizeText(det))
+				}
+			}
+		}
+	}
+	if len(da.TechStack) > 0 {
+		b.WriteString("\nDetected Infrastructure & Tech Clues:\n")
+		for _, t := range da.TechStack {
+			fmt.Fprintf(b, "  - %-20s [%s] (%s)\n", styles.SanitizeText(t.Name), styles.SanitizeText(t.Category), styles.SanitizeText(t.Evidence))
+		}
+	}
 }
