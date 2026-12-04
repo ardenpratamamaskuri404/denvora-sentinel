@@ -116,11 +116,13 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AUDIT-REPORT.md](docs/AUDIT-REP
 | [Audit Report](docs/AUDIT-REPORT.md) | Comprehensive repository, architecture, CLI, and security audit findings |
 | [Product Requirements](docs/PRD.md) | Product goals, non-goals, functional/non-functional requirements, and MVP gates |
 | [System Architecture](docs/SYSTEM-ARCHITECTURE.md) | Modular monolith boundaries, domain models, scanner contract, and data flow |
-| [CLI Specification](docs/CLI-SPECIFICATION.md) | Commands, flags, exit codes, and JSON output contract |
+| [CLI Specification](docs/CLI-SPECIFICATION.md) | Commands, flags, exit codes, and JSON/SARIF output contracts |
+| [Configuration Schema](docs/CONFIG-SCHEMA.md) | `.dvs.yaml`, `.dvsignore`, validation rules, and `DVS_*` environment variables |
 | [TUI Design](docs/TUI-DESIGN.md) | Terminal views, keyboard navigation, responsive layout, and accessibility |
-| [Security Rules](docs/SECURITY-RULES.md) | Detection policy, severity/confidence model, redaction, and safe-use boundaries |
+| [Security Rules](docs/SECURITY-RULES.md) | Detection policy, redaction spec, MVP rule catalog, and safe-use boundaries |
 | [Roadmap](docs/ROADMAP.md) | Phased milestone definitions from Phase 0 to v1.0 |
 | [Development Plan](docs/DEVELOPMENT-PLAN.md) | Engineering sequence, definition of done, and workflow standards |
+| [Changelog](CHANGELOG.md) | Release and milestone change log |
 
 ---
 
