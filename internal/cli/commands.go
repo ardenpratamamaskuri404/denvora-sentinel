@@ -17,10 +17,13 @@ import (
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/report"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/rules"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/sbom"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/domain"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/engine"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/githistory"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/storage"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/updater"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/version"
 	"github.com/spf13/cobra"
 )
 
@@ -304,7 +307,7 @@ func newDomainInspectSubcommand(state *appState, use, short string, kind domain.
 	cmd.Flags().StringVar(&failOn, "fail-on", "", "exit with code 3 when findings meet or exceed severity")
 	cmd.Flags().BoolVar(&noHistory, "no-history", false, "do not persist inspection metadata in local history")
 	cmd.Flags().BoolVar(&offline, "offline", false, "run lexical/homograph analysis only without network probes")
-	cmd.Flags().StringArrayVar(&engines, "engines", nil, "engines to run (lexical,dns,rdap,tls,http,tech)")
+	cmd.Flags().StringArrayVar(&engines, "engines", nil, "engines to run (lexical,dns,rdap,tls,http,tech,threatintel)")
 	cmd.Flags().DurationVar(&timeout, "timeout", 10*time.Second, "per-probe network timeout")
 	return cmd
 }
@@ -712,6 +715,217 @@ func parseBeforeDuration(raw string) (time.Duration, error) {
 		return 0, fmt.Errorf("invalid --before duration %q", raw)
 	}
 	return dur, nil
+}
+
+func newCheckCmd(state *appState) *cobra.Command {
+	var (
+		format     string
+		outputPath string
+		excludes   []string
+		failOn     string
+		noHistory  bool
+		offline    bool
+		engines    []string
+		timeout    time.Duration
+	)
+
+	cmd := &cobra.Command{
+		Use:   "check <path|domain|url>",
+		Short: "Smart security check — auto-detects local folder, domain, or URL",
+		Long: "Automatically selects the right scanners for any target:\n" +
+			"  dvs check .                        Full local scan (secrets, config, deps, code + Go AST)\n" +
+			"  dvs check example.com              Domain & phishing safety verdict\n" +
+			"  dvs check https://app.example.com  URL redirect, TLS, header, tech & Threat-Intel check\n\n" +
+			"Scope Notice: Only scan paths, domains, and URLs you own or are authorized to inspect.\n" +
+			"Use --offline to disable live probes or create .dvsignore to adjust local scan scope.",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := validateOutputFlags(cmd, state, &format, &failOn); err != nil {
+				return err
+			}
+			if timeout <= 0 {
+				return newInvalidArgsError(errors.New("--timeout must be positive"))
+			}
+
+			raw := strings.TrimSpace(args[0])
+			var req app.ScanRequest
+			isLocalPath := false
+
+			if !strings.Contains(raw, "://") {
+				if _, statErr := os.Stat(raw); statErr == nil {
+					isLocalPath = true
+				}
+			}
+
+			if isLocalPath {
+				req = app.ScanRequest{
+					Target:    raw,
+					Modules:   []string{"secrets", "audit-config", "deps", "code"},
+					Exclude:   excludes,
+					Offline:   offline,
+					NoHistory: noHistory,
+					FailOn:    findings.Severity(failOn),
+				}
+			} else if target, normErr := domain.NormalizeTarget(raw, ""); normErr == nil && !looksLikeFilesystemArg(raw) {
+				if _, err := domain.ParseEngines(engines); err != nil {
+					return newInvalidArgsError(err)
+				}
+				req = app.ScanRequest{
+					Target:     target.Raw,
+					Modules:    []string{"domain"},
+					Offline:    offline,
+					NoHistory:  noHistory,
+					FailOn:     findings.Severity(failOn),
+					DomainKind: string(target.Kind),
+					Engines:    engines,
+					Timeout:    timeout,
+				}
+			} else {
+				return &ExitError{
+					Code: ExitUnavailable,
+					Err:  fmt.Errorf("target %q does not exist locally and is not a valid domain/URL: %w", raw, engine.ErrTargetUnavailable),
+				}
+			}
+
+			svcTarget := raw
+			if !isLocalPath {
+				svcTarget = "."
+			}
+			svc, err := state.serviceFor(svcTarget)
+			if err != nil {
+				return err
+			}
+			rep, err := svc.StartScan(cmd.Context(), req)
+			if err != nil {
+				if errors.Is(err, engine.ErrTargetUnavailable) {
+					return &ExitError{Code: ExitUnavailable, Err: err}
+				}
+				return &ExitError{Code: ExitScanIncomplete, Err: err}
+			}
+			if err := emitScanOutput(cmd, rep, format, outputPath, state.verbose, state.quiet); err != nil {
+				return err
+			}
+			if failOn != "" && meetsThreshold(rep.Findings, findings.Severity(failOn)) {
+				return &ExitError{
+					Code: ExitThreshold,
+					Err:  fmt.Errorf("check detected findings at or above %s threshold", failOn),
+				}
+			}
+			return nil
+		},
+	}
+
+	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json|sarif|html)")
+	cmd.Flags().StringVar(&outputPath, "output", "", "write output report to path")
+	cmd.Flags().StringArrayVar(&excludes, "exclude", nil, "exclude glob pattern for local scans")
+	cmd.Flags().StringVar(&failOn, "fail-on", "", "exit with code 3 when findings meet or exceed severity")
+	cmd.Flags().BoolVar(&noHistory, "no-history", false, "do not persist scan metadata in local history")
+	cmd.Flags().BoolVar(&offline, "offline", false, "disable network lookups (OSV, DNS, RDAP, TLS, HTTP, Threat-Intel)")
+	cmd.Flags().StringArrayVar(&engines, "engines", nil, "domain engines (lexical,dns,rdap,tls,http,tech,threatintel)")
+	cmd.Flags().DurationVar(&timeout, "timeout", 10*time.Second, "per-probe network timeout")
+	return cmd
+}
+
+func looksLikeFilesystemArg(raw string) bool {
+	return raw == "." || raw == ".." ||
+		strings.HasPrefix(raw, "./") || strings.HasPrefix(raw, ".\\") ||
+		strings.HasPrefix(raw, "/") || strings.Contains(raw, "\\")
+}
+
+func newSBOMCmd(state *appState) *cobra.Command {
+	var (
+		formatFlag string
+		outputPath string
+	)
+	cmd := &cobra.Command{
+		Use:   "sbom <path>",
+		Short: "Generate CycloneDX 1.5 or SPDX 2.3 JSON SBOM from local manifests",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			sbomFmt, err := sbom.ParseFormat(formatFlag)
+			if err != nil {
+				return newInvalidArgsError(err)
+			}
+			res, err := sbom.Generate(cmd.Context(), sbom.Options{
+				Target:      args[0],
+				Format:      sbomFmt,
+				Config:      state.loaded.Config,
+				ToolVersion: version.Current().Version,
+			})
+			if err != nil {
+				if errors.Is(err, engine.ErrTargetUnavailable) {
+					return &ExitError{Code: ExitUnavailable, Err: err}
+				}
+				return &ExitError{Code: ExitScanIncomplete, Err: err}
+			}
+			if outputPath != "" {
+				if err := report.WriteFile(outputPath, append(res.Data, '\n')); err != nil {
+					return err
+				}
+				if !state.quiet {
+					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s SBOM (%d components) to %s\n", res.Format, res.ComponentCount, outputPath)
+				}
+				return nil
+			}
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), string(res.Data))
+			return err
+		},
+	}
+	cmd.Flags().StringVar(&formatFlag, "format", "cyclonedx", "SBOM format (cyclonedx|spdx)")
+	cmd.Flags().StringVar(&outputPath, "output", "", "write SBOM JSON to path")
+	return cmd
+}
+
+func newUpdateCmd() *cobra.Command {
+	var (
+		checkOnly bool
+		format    string
+	)
+	cmd := &cobra.Command{
+		Use:   "update",
+		Short: "Check for and install the latest verified GitHub release",
+		Long: "Queries the official GitHub Releases API for Denvora Sentinel, checks SemVer,\n" +
+			"verifies the official SHA256SUMS digest strictly, and atomically replaces the installed binary.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			format = strings.ToLower(strings.TrimSpace(format))
+			if format != "text" && format != "json" {
+				return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected text or json", format))
+			}
+
+			apiURL := os.Getenv("DVS_UPDATE_API_URL")
+			res, err := updater.CheckOrUpdate(cmd.Context(), updater.Options{
+				CurrentVersion:   version.Current().Version,
+				LatestReleaseURL: apiURL,
+				CheckOnly:        checkOnly,
+			})
+			if err != nil {
+				return &ExitError{Code: ExitUnavailable, Err: err}
+			}
+
+			if format == "json" {
+				enc := json.NewEncoder(cmd.OutOrStdout())
+				enc.SetIndent("", "  ")
+				return enc.Encode(res)
+			}
+
+			out := cmd.OutOrStdout()
+			_, _ = fmt.Fprintf(out, "Current version: v%s\nLatest release:  v%s\n", res.CurrentVersion, res.LatestVersion)
+			if !res.UpdateAvailable {
+				_, _ = fmt.Fprintln(out, "Denvora Sentinel is already up to date.")
+				return nil
+			}
+			if checkOnly {
+				_, _ = fmt.Fprintf(out, "Update available (%s). Run `dvs update` to install.\n", res.AssetName)
+				return nil
+			}
+			_, _ = fmt.Fprintf(out, "Verified SHA-256 checksum (%s)\nUpdated binary: %s\n", res.AssetName, res.ExecutablePath)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&checkOnly, "check", false, "check whether a newer release is available without modifying files")
+	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json)")
+	return cmd
 }
 
 const defaultDVSConfigYAML = `version: 1

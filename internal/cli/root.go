@@ -82,9 +82,17 @@ func NewRootCmd(opts RootOptions) *cobra.Command {
 	state := &appState{opts: opts}
 
 	root := &cobra.Command{
-		Use:           "dvs",
-		Short:         "Denvora Sentinel — Inspect. Understand. Secure.",
-		Long:          "Denvora Sentinel (dvs) is a CLI-first local application security toolkit.\nLaunch without arguments in an interactive terminal to open the TUI, or run direct commands below.",
+		Use:   "dvs",
+		Short: "Denvora Sentinel — Inspect. Understand. Secure.",
+		Long: "Denvora Sentinel (dvs) is a CLI-first local application security & threat toolkit.\n" +
+			"Run `dvs` in a terminal to open the interactive TUI dashboard, or use direct commands:\n\n" +
+			"  dvs check <path|domain|url>   Auto-detect target and run security checks\n" +
+			"  dvs scan <path>               Scan repo for secrets, configs, deps, and Go AST code bugs\n" +
+			"  dvs domain <host>             Assess domain/URL phishing, TLS, DNS, and Threat-Intel IOCs\n" +
+			"  dvs sbom <path>               Generate CycloneDX 1.5 or SPDX 2.3 JSON SBOM\n" +
+			"  dvs update [--check]          Self-update dvs cleanly to the latest verified release\n\n" +
+			"Scope Notice: Scan only repositories, systems, and domains you own or are authorized to inspect.\n" +
+			"Adjust scope anytime via .dvsignore, --exclude, --max-file-size, or --offline.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
@@ -150,6 +158,7 @@ func NewRootCmd(opts RootOptions) *cobra.Command {
 		newVersionCmd(),
 		newSettingsCmd(state),
 		newRulesCmd(state),
+		newCheckCmd(state),
 		newScanCmd(state),
 		newSecretsCmd(state),
 		newAuditConfigCmd(state),
@@ -158,10 +167,12 @@ func NewRootCmd(opts RootOptions) *cobra.Command {
 		newGitHistoryCmd(state),
 		newDomainCmd(state),
 		newURLCmd(state),
+		newSBOMCmd(state),
 		newFindingsCmd(state),
 		newHistoryCmd(state),
 		newReportCmd(state),
 		newInitCmd(state),
+		newUpdateCmd(),
 	)
 
 	return root
