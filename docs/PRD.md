@@ -2,8 +2,9 @@
 
 **Product:** Denvora Sentinel  
 **Category:** CLI-first Application Security Toolkit  
-**Status:** Draft — planning baseline  
-**Document version:** 0.1
+**Status:** Baseline frozen for Phase 0 / v0.x  
+**License:** Apache License 2.0  
+**Document version:** 0.2
 
 ## 1. Overview
 
@@ -89,9 +90,9 @@ The initial product will not:
 - Never store the complete raw secret value.
 
 ### FR-05: Reports
-- Export findings as JSON.
+- Export findings as JSON (v1 schema) and SARIF 2.1.0 (CI integration in `v0.7`).
 - Version the report schema.
-- Later support locally generated HTML reports.
+- Support locally generated, self-contained HTML reports (`v0.6`).
 - Never include unredacted secret values in exports.
 
 ### FR-06: TUI
@@ -148,10 +149,12 @@ The MVP is complete when:
 | Python runtime burden | Defer Python until justified |
 | Stale advisory data | Show source and update timestamp; identify offline limitations |
 
-## 12. Open decisions
+## 12. Resolved architectural decisions
 
-- Exact supported secret patterns and provenance.
-- Whether SQLite history is enabled by default.
-- Minimum supported Go version.
-- HTML report design and accessibility requirements.
-- Whether a future Python worker is justified.
+The following previously open baseline decisions are locked for `v0.x`–`v1.0`:
+
+- **Minimum Go version:** **Go 1.24+** (verified against `go1.25.6` in the development baseline).
+- **SQLite scan history default:** Enabled locally by default using a pure-Go driver (`modernc.org/sqlite`), storing only sanitized scan metadata and redacted findings in the OS user data directory. Users may opt out via `--no-history` or `history.enabled: false` in `.dvs.yaml`, and clear data anytime via `dvs history clear`.
+- **Initial secret patterns (`v0.2`):** Curated in-house linear-time `RE2` rule set covering high-signal credential formats (cloud access keys, VCS/API tokens, private key headers, credentialed URIs, and contextual high-entropy assignments), documented with positive, negative, and false-positive fixtures in `docs/SECURITY-RULES.md`.
+- **HTML report design (`v0.6`):** Self-contained static HTML with zero external network assets (no CDNs), semantic severity labels, WCAG AA contrast, and redacted-only evidence.
+- **Python worker status:** Strictly deferred until **post-v1.0**; all `v0.x`–`v1.0` capabilities ship in a single cross-platform Go binary.
