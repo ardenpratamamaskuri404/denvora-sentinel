@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **v0.1 CLI & TUI Foundation:** Core domain models (`internal/findings` for `Scan`, `Finding`, `Diagnostic`, `Summary`, `Report`), shared `internal/app.Service` boundary with clearly labeled sample preview data, full Cobra command tree (`scan`, `secrets`, `audit-config`, `deps`, `findings`, `history`, `report`, `rules`, `init`) with TTY detection, and responsive obsidian-themed Bubble Tea TUI shell (`internal/tui`) supporting `NO_COLOR`, search, detail view, help overlay, and small-terminal fallback.
 - Go module (`go.mod`, Go 1.24+) and Phase 0 CLI foundation (`cmd/dvs/main.go`, `internal/version`, `internal/config`, `internal/cli` with `dvs version`, `dvs settings`, `dvs --help`, `.dvs.yaml` / `DVS_*` precedence loader, and documented exit codes).
 - Cross-platform GitHub Actions CI (`.github/workflows/ci.yml`), CodeQL Go security scanning (`.github/workflows/codeql.yml`), `.golangci.yml` (`gosec`, `misspell`, `revive`), and `gomod` Dependabot coverage.
 - Official **Denvora Sentinel** brand banner and square icon assets (`assets/denvora-sentinel-banner.*`, `assets/denvora-sentinel-icon.*`) aligned with the Denvora `D` mark.
