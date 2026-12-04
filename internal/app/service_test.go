@@ -14,6 +14,7 @@ import (
 )
 
 func TestLocalServiceScansRealFixturesAndUpdatesSnapshot(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "app-test.db"))
 	sampleDir := filepath.Join("..", "..", "testdata", "sample-secrets")
 	svc, err := NewLocalService(sampleDir, config.Result{Config: config.Default()})
 	if err != nil {
@@ -49,6 +50,7 @@ func TestLocalServiceScansRealFixturesAndUpdatesSnapshot(t *testing.T) {
 }
 
 func TestLocalServiceRunsDepsModuleOffline(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "app-test.db"))
 	depsDir := filepath.Join("..", "..", "testdata", "sample-deps")
 	svc, err := NewLocalService(depsDir, config.Result{Config: config.Default()})
 	if err != nil {
@@ -69,6 +71,7 @@ func TestLocalServiceRunsDepsModuleOffline(t *testing.T) {
 }
 
 func TestLocalServiceRunsDomainModuleOffline(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "app-test.db"))
 	svc, err := NewLocalService(".", config.Result{Config: config.Default()})
 	if err != nil {
 		t.Fatalf("NewLocalService failed: %v", err)
@@ -97,6 +100,7 @@ func TestLocalServiceRunsDomainModuleOffline(t *testing.T) {
 }
 
 func TestLocalServiceRunsCodeModule(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "app-test.db"))
 	codeDir := filepath.Join("..", "..", "testdata", "sample-code")
 	svc, err := NewLocalService(codeDir, config.Result{Config: config.Default()})
 	if err != nil {
