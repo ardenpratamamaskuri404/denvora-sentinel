@@ -38,12 +38,13 @@ type ModuleDescriptor struct {
 
 // ScanRequest specifies parameters for running local scanners.
 type ScanRequest struct {
-	Target    string
-	Modules   []string
-	Exclude   []string
-	Offline   bool
-	NoHistory bool
-	FailOn    findings.Severity
+	Target      string
+	Modules     []string
+	Exclude     []string
+	Offline     bool
+	NoHistory   bool
+	ShowContext bool
+	FailOn      findings.Severity
 }
 
 // DashboardSnapshot holds the state rendered by the TUI and status commands.

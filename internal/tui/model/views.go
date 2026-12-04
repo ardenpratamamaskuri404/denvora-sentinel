@@ -26,7 +26,7 @@ func (m Model) View() string {
 	sections = append(sections, m.renderHeader(contentWidth))
 	sections = append(sections, m.renderNav(contentWidth))
 
-	if m.snapshot.UsingSampleData && m.snapshot.Notice != "" {
+	if m.snapshot.Notice != "" {
 		sections = append(sections, m.theme.Banner.Width(contentWidth).Render(m.snapshot.Notice))
 	}
 	if m.errMsg != "" {
@@ -108,7 +108,15 @@ func (m Model) renderDashboard(width int) string {
 	if target == "" {
 		target = "."
 	}
-	meta := fmt.Sprintf("PROJECT: %s   |   MODE: v0.1 Preview", target)
+	modeLabel := "Live Local Scanner (v0.2)"
+	sevTitle := "SEVERITY"
+	recentTitle := "RECENT SCANS"
+	if m.snapshot.UsingSampleData {
+		modeLabel = "v0.1 Sample Preview"
+		sevTitle = "SEVERITY (SAMPLE)"
+		recentTitle = "RECENT SCANS (SAMPLE PREVIEW)"
+	}
+	meta := fmt.Sprintf("PROJECT: %s   |   MODE: %s", target, modeLabel)
 
 	overview := strings.Join([]string{
 		m.theme.PanelTitle.Render("SCAN OVERVIEW"),
@@ -118,7 +126,7 @@ func (m Model) renderDashboard(width int) string {
 	}, "\n")
 
 	sev := strings.Join([]string{
-		m.theme.PanelTitle.Render("SEVERITY (SAMPLE)"),
+		m.theme.PanelTitle.Render(sevTitle),
 		fmt.Sprintf("%s %d", m.theme.SeverityLabel("critical"), m.snapshot.Summary.BySeverity.Critical),
 		fmt.Sprintf("%s %d", m.theme.SeverityLabel("high"), m.snapshot.Summary.BySeverity.High),
 		fmt.Sprintf("%s  %d", m.theme.SeverityLabel("medium"), m.snapshot.Summary.BySeverity.Medium),
@@ -160,7 +168,7 @@ func (m Model) renderDashboard(width int) string {
 	}
 
 	var recent []string
-	recent = append(recent, m.theme.PanelTitle.Render("RECENT SCANS (SAMPLE PREVIEW)"))
+	recent = append(recent, m.theme.PanelTitle.Render(recentTitle))
 	for _, sc := range m.snapshot.RecentScans {
 		recent = append(recent, fmt.Sprintf("%-10s %-28s findings=%d", strings.ToUpper(string(sc.Status)), styles.TruncatePath(sc.Target, 28), sc.FindingCount))
 	}
@@ -221,7 +229,11 @@ func (m Model) renderFindings(width int) string {
 
 func (m Model) renderScans(width int) string {
 	var lines []string
-	lines = append(lines, m.theme.PanelTitle.Render("SCAN HISTORY (SAMPLE PREVIEW)"))
+	scansTitle := "SCAN HISTORY"
+	if m.snapshot.UsingSampleData {
+		scansTitle = "SCAN HISTORY (SAMPLE PREVIEW)"
+	}
+	lines = append(lines, m.theme.PanelTitle.Render(scansTitle))
 	if len(m.snapshot.RecentScans) == 0 {
 		lines = append(lines, m.theme.Muted.Render("No scans recorded yet. Press r to start a scan."))
 	}

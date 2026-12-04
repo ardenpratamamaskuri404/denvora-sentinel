@@ -5,6 +5,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/app"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/config"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
 	"github.com/spf13/cobra"
 )
 
@@ -121,7 +123,7 @@ func TestRulesCommandTextAndJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !strings.Contains(out, `"secrets"`) || !strings.Contains(out, `"planned"`) {
+	if !strings.Contains(out, `"SEC-AWS-001"`) || !strings.Contains(out, `"rule_set_version"`) {
 		t.Fatalf("unexpected json rules output: %s", out)
 	}
 
@@ -131,15 +133,60 @@ func TestRulesCommandTextAndJSON(t *testing.T) {
 	}
 }
 
-func TestScanFlagsValidationAndHonestStub(t *testing.T) {
+func TestScanCleanAndSampleSecretsEndToEnd(t *testing.T) {
+	cleanDir := filepath.Join("..", "..", "testdata", "clean-project")
+	out, _, err := runTestCmd(t, RootOptions{}, "scan", cleanDir)
+	if err != nil {
+		t.Fatalf("expected clean scan exit 0, got %v", err)
+	}
+	if !strings.Contains(out, "No findings detected") {
+		t.Fatalf("unexpected clean scan output:\n%s", out)
+	}
+
+	sampleDir := filepath.Join("..", "..", "testdata", "sample-secrets")
+	reportFile := filepath.Join(t.TempDir(), "report.json")
+	_, _, err = runTestCmd(t, RootOptions{},
+		"secrets", sampleDir,
+		"--format", "json",
+		"--output", reportFile,
+		"--show-context",
+		"--fail-on", "medium",
+	)
+	if got := ExitCode(err); got != ExitThreshold {
+		t.Fatalf("expected exit code %d when threshold met, got %d (err=%v)", ExitThreshold, got, err)
+	}
+
+	raw, readErr := os.ReadFile(reportFile)
+	if readErr != nil {
+		t.Fatalf("expected report file written: %v", readErr)
+	}
+	if strings.Contains(string(raw), "syntheticPass987") || strings.Contains(string(raw), "xK9mP2vQ8nL4zR7wT1yB6cH3jF5dG0sA") {
+		t.Fatal("raw secret leaked into exported JSON report")
+	}
+
+	var rep findings.Report
+	if err := json.Unmarshal(raw, &rep); err != nil {
+		t.Fatalf("invalid exported JSON: %v", err)
+	}
+	if rep.SchemaVersion != findings.SchemaVersion || rep.Summary.TotalFindings != 2 {
+		t.Fatalf("unexpected exported report: %+v", rep)
+	}
+}
+
+func TestScanMissingTargetAndPlannedCommands(t *testing.T) {
 	_, _, err := runTestCmd(t, RootOptions{}, "scan", ".", "--fail-on", "bogus")
 	if got := ExitCode(err); got != ExitInvalidArgs {
 		t.Fatalf("expected exit code %d for bad --fail-on, got %d", ExitInvalidArgs, got)
 	}
 
-	_, _, err = runTestCmd(t, RootOptions{}, "scan", ".")
+	_, _, err = runTestCmd(t, RootOptions{}, "scan", filepath.Join(t.TempDir(), "missing-target"))
+	if got := ExitCode(err); got != ExitUnavailable {
+		t.Fatalf("expected exit code %d for missing target, got %d (err=%v)", ExitUnavailable, got, err)
+	}
+
+	_, _, err = runTestCmd(t, RootOptions{}, "audit-config", ".")
 	if got := ExitCode(err); got != ExitScanIncomplete {
-		t.Fatalf("expected exit code %d when scanner is v0.2 planned, got %d", ExitScanIncomplete, got)
+		t.Fatalf("expected exit code %d for planned v0.3 command, got %d", ExitScanIncomplete, got)
 	}
 }
 
