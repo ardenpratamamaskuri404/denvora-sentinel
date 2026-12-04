@@ -223,7 +223,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AUDIT-REPORT.md](docs/AUDIT-REP
 | [Configuration Schema](docs/CONFIG-SCHEMA.md) | `.dvs.yaml`, `.dvsignore`, validation rules, and `DVS_*` environment variables |
 | [TUI Design](docs/TUI-DESIGN.md) | Terminal views, keyboard navigation, responsive layout, and accessibility |
 | [Security Rules](docs/SECURITY-RULES.md) | Detection policy, redaction spec, MVP rule catalog, and safe-use boundaries |
-| [Roadmap](docs/ROADMAP.md) | Phased milestone definitions from Phase 0 to v1.0 |
+| [Roadmap](docs/ROADMAP.md) | Phased milestone definitions from Phase 0 through v3.0 |
 | [Development Plan](docs/DEVELOPMENT-PLAN.md) | Engineering sequence, definition of done, and workflow standards |
 | [Code of Conduct](CODE_OF_CONDUCT.md) | Community standards and enforcement expectations |
 | [Changelog](CHANGELOG.md) | Release and milestone change log |

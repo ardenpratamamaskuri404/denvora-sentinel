@@ -1,7 +1,7 @@
 # System Architecture
 
 **Architecture style:** Modular monolith, CLI-first  
-**Status:** Baseline frozen for Phase 0 / `v0.x`
+**Status:** Active architecture (`v1.5.3`)
 
 ## 1. Goals
 
@@ -45,7 +45,7 @@ The TUI must not contain detection rules. It requests operations from applicatio
 
 | Layer | Choice | Reason |
 |---|---|---|
-| Language | Go (`1.24+`) | Cross-platform binaries, concurrency, filesystem support |
+| Language | Go (`1.26+`, `CGO_ENABLED=0`) | Cross-platform binaries, concurrency, filesystem support |
 | CLI | Cobra | Subcommands, flags, help |
 | TUI | Bubble Tea | Model-update-view architecture |
 | Styling | Lipgloss | Consistent terminal styling |
@@ -73,11 +73,18 @@ denvora-sentinel/
 │   ├── cli/
 │   ├── tui/
 │   │   ├── model/
-│   │   ├── views/
 │   │   └── styles/
 │   ├── scanner/
 │   │   ├── engine/
-│   │   └── secrets/
+│   │   ├── secrets/
+│   │   ├── configaudit/
+│   │   ├── deps/
+│   │   ├── domain/
+│   │   ├── codeaudit/
+│   │   ├── astgo/
+│   │   └── githistory/
+│   ├── sbom/
+│   ├── updater/
 │   ├── findings/
 │   ├── rules/
 │   ├── report/

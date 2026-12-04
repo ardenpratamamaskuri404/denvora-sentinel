@@ -107,7 +107,7 @@ Proposed flags:
 - `--no-history`
 
 ### `dvs domain <domain>` & `dvs url <url>`
-Inspect a domain or URL across multi-engine safety & passive technology checks (`v0.5`) to assess whether it is safe to open (`SAFE` / `CAUTION` / `RISKY`) and identify underlying server/CDN/framework signals.
+Inspect a domain or URL across multi-engine safety, passive technology fingerprinting, HTTP payload malware/phishing inspection, and keyless Cloudflare Security DoH Threat-Intel (`v0.5` → `v1.5.3`) to assess whether it is safe to open (`SAFE` / `CAUTION` / `RISKY`). Optional `DVS_URLHAUS_AUTH_KEY` enables secondary URLhaus IOC lookups.
 
 Proposed flags:
 - `--offline` (run local lexical, IDN homograph, and typosquatting heuristics with zero network access)

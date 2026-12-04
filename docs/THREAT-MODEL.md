@@ -1,7 +1,7 @@
 # Threat Model & Security Controls
 
 **Product:** Denvora Sentinel (`dvs`)  
-**Status:** Verified release & supply-chain security baseline (`v1.5.2` SLSA provenance & reproducible builds)
+**Status:** Verified release & supply-chain security baseline (`v1.5.3` SLSA provenance, reproducible builds & Threat-Intel/payload hardening)
 
 ---
 
