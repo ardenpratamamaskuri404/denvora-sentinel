@@ -78,11 +78,11 @@
 
 ## v0.6 — Code Security Analyzer & Git History
 
-- [ ] Select a limited set of supported languages (Go, JavaScript/TypeScript, Python).
-- [ ] Define pattern-based checks and confidence levels.
-- [ ] Add Git commit history & diff secret scanning (`dvs git-history`) plus optional pre-commit hook helper.
-- [ ] Add fixtures and known false-positive examples.
-- [ ] Clearly label heuristic results.
+- [x] Select a limited set of supported languages (Go, JavaScript/TypeScript, Python).
+- [x] Define pattern-based checks and confidence levels.
+- [x] Add Git commit history & diff secret scanning (`dvs git-history`) plus optional pre-commit hook helper.
+- [x] Add fixtures and known false-positive examples.
+- [x] Clearly label heuristic results.
 
 **Exit criteria:** no rule claims exploitability from a weak pattern match alone; historical commit leaks are flagged safely with redaction.
 
