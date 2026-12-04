@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/app"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/report"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/rules"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/domain"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/engine"
 	"github.com/spf13/cobra"
 )
@@ -127,6 +129,106 @@ func newDepsCmd(state *appState) *cobra.Command {
 	})
 }
 
+func newDomainCmd(state *appState) *cobra.Command {
+	return newDomainInspectSubcommand(state, "domain <domain>", "Inspect domain safety verdict and passive infrastructure clues", domain.KindDomain)
+}
+
+func newURLCmd(state *appState) *cobra.Command {
+	return newDomainInspectSubcommand(state, "url <url>", "Inspect URL safety verdict, redirects, headers, and tech clues", domain.KindURL)
+}
+
+func newDomainInspectSubcommand(state *appState, use, short string, kind domain.TargetKind) *cobra.Command {
+	var (
+		format     string
+		outputPath string
+		failOn     string
+		noHistory  bool
+		offline    bool
+		engines    []string
+		timeout    time.Duration
+	)
+
+	cmd := &cobra.Command{
+		Use:   use,
+		Short: short,
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := validateOutputFlags(cmd, state, &format, &failOn); err != nil {
+				return err
+			}
+			if timeout <= 0 {
+				return newInvalidArgsError(errors.New("--timeout must be positive"))
+			}
+			if _, err := domain.ParseEngines(engines); err != nil {
+				return newInvalidArgsError(err)
+			}
+			if _, err := domain.NormalizeTarget(args[0], kind); err != nil {
+				return newInvalidArgsError(err)
+			}
+
+			svc, err := state.serviceFor(".")
+			if err != nil {
+				return err
+			}
+			rep, err := svc.StartScan(cmd.Context(), app.ScanRequest{
+				Target:     args[0],
+				Modules:    []string{"domain"},
+				Offline:    offline,
+				NoHistory:  noHistory,
+				FailOn:     findings.Severity(failOn),
+				DomainKind: string(kind),
+				Engines:    engines,
+				Timeout:    timeout,
+			})
+			if err != nil {
+				return &ExitError{Code: ExitScanIncomplete, Err: err}
+			}
+			if err := emitScanOutput(cmd, rep, format, outputPath, state.verbose, state.quiet); err != nil {
+				return err
+			}
+			if failOn != "" && meetsThreshold(rep.Findings, findings.Severity(failOn)) {
+				return &ExitError{
+					Code: ExitThreshold,
+					Err:  fmt.Errorf("inspection detected findings at or above %s threshold", failOn),
+				}
+			}
+			return nil
+		},
+	}
+
+	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json)")
+	cmd.Flags().StringVar(&outputPath, "output", "", "write output report to path")
+	cmd.Flags().StringVar(&failOn, "fail-on", "", "exit with code 3 when findings meet or exceed severity")
+	cmd.Flags().BoolVar(&noHistory, "no-history", false, "do not persist inspection metadata in local history")
+	cmd.Flags().BoolVar(&offline, "offline", false, "run lexical/homograph analysis only without network probes")
+	cmd.Flags().StringArrayVar(&engines, "engines", nil, "engines to run (lexical,dns,rdap,tls,http,tech)")
+	cmd.Flags().DurationVar(&timeout, "timeout", 10*time.Second, "per-probe network timeout")
+	return cmd
+}
+
+func validateOutputFlags(cmd *cobra.Command, state *appState, format, failOn *string) error {
+	if !cmd.Flags().Changed("format") {
+		*format = state.loaded.Config.Output.Format
+	}
+	*format = strings.ToLower(strings.TrimSpace(*format))
+	switch *format {
+	case "text", "json":
+	case "sarif":
+		return newInvalidArgsError(fmt.Errorf("--format sarif is scheduled for v0.7"))
+	default:
+		return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected text or json", *format))
+	}
+
+	if !cmd.Flags().Changed("fail-on") {
+		*failOn = state.loaded.Config.Output.FailOn
+	}
+	*failOn = strings.ToLower(strings.TrimSpace(*failOn))
+	if *failOn != "" && !findings.Severity(*failOn).Valid() {
+		return newInvalidArgsError(fmt.Errorf("invalid --fail-on %q: expected critical, high, medium, low, or info", *failOn))
+	}
+	return nil
+}
+
 type scannerCmdSpec struct {
 	use         string
 	short       string
@@ -152,24 +254,8 @@ func newScannerSubcommand(state *appState, spec scannerCmdSpec) *cobra.Command {
 		Short: spec.short,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if !cmd.Flags().Changed("format") {
-				format = state.loaded.Config.Output.Format
-			}
-			format = strings.ToLower(strings.TrimSpace(format))
-			switch format {
-			case "text", "json":
-			case "sarif":
-				return newInvalidArgsError(fmt.Errorf("--format sarif is scheduled for v0.7"))
-			default:
-				return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected text or json", format))
-			}
-
-			if !cmd.Flags().Changed("fail-on") {
-				failOn = state.loaded.Config.Output.FailOn
-			}
-			failOn = strings.ToLower(strings.TrimSpace(failOn))
-			if failOn != "" && !findings.Severity(failOn).Valid() {
-				return newInvalidArgsError(fmt.Errorf("invalid --fail-on %q: expected critical, high, medium, low, or info", failOn))
+			if err := validateOutputFlags(cmd, state, &format, &failOn); err != nil {
+				return err
 			}
 
 			if !spec.implemented {

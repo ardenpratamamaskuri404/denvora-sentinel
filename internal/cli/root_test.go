@@ -211,6 +211,29 @@ func TestDepsCommandOfflineAndExitThreshold(t *testing.T) {
 	}
 }
 
+func TestDomainAndURLCommandsOffline(t *testing.T) {
+	out, _, err := runTestCmd(t, RootOptions{}, "domain", "example.com", "--offline")
+	if err != nil {
+		t.Fatalf("expected clean offline domain exit 0, got %v", err)
+	}
+	if !strings.Contains(out, "Verdict:  SAFE") || !strings.Contains(out, "SKIPPED") {
+		t.Fatalf("unexpected offline domain output:\n%s", out)
+	}
+
+	out, _, err = runTestCmd(t, RootOptions{}, "url", "http://google.com@evil-login.xyz/signin", "--offline", "--format", "json", "--fail-on", "high")
+	if got := ExitCode(err); got != ExitThreshold {
+		t.Fatalf("expected exit code %d for risky phishing URL, got %d (err=%v)", ExitThreshold, got, err)
+	}
+	if !strings.Contains(out, `"verdict": "RISKY"`) || !strings.Contains(out, "DOM-LEX-USERINFO") {
+		t.Fatalf("unexpected domain JSON output:\n%s", out)
+	}
+
+	_, _, err = runTestCmd(t, RootOptions{}, "url", "javascript:alert(1)", "--offline")
+	if got := ExitCode(err); got != ExitInvalidArgs {
+		t.Fatalf("expected exit code %d for non-HTTP scheme, got %d", ExitInvalidArgs, got)
+	}
+}
+
 func TestAuditConfigCommandAndRulesFilter(t *testing.T) {
 	out, _, err := runTestCmd(t, RootOptions{}, "rules", "--module", "audit-config", "--format", "json")
 	if err != nil {
