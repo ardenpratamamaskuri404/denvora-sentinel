@@ -88,7 +88,13 @@ go install github.com/ardenpratamamaskuri404/denvora-sentinel/cmd/dvs@v1.0.0
 dvs version
 ```
 
-### Option 3: Build From Source
+### Option 3: Container Image (`ghcr.io` GitHub Packages)
+
+```bash
+docker run --rm -v "$(pwd):/workspace:ro" ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.0.0 scan /workspace --no-history
+```
+
+### Option 4: Build From Source
 
 ```bash
 git clone https://github.com/ardenpratamamaskuri404/denvora-sentinel.git
