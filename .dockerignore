@@ -1,0 +1,10 @@
+.git
+.github
+dist
+testdata
+assets
+docs
+*.exe
+*.db
+.env
+.env.*
