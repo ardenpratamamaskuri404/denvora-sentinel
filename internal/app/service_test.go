@@ -14,6 +14,7 @@ import (
 )
 
 func TestLocalServiceScansRealFixturesAndUpdatesSnapshot(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "app-test.db"))
 	sampleDir := filepath.Join("..", "..", "testdata", "sample-secrets")
 	svc, err := NewLocalService(sampleDir, config.Result{Config: config.Default()})
 	if err != nil {
@@ -49,6 +50,7 @@ func TestLocalServiceScansRealFixturesAndUpdatesSnapshot(t *testing.T) {
 }
 
 func TestLocalServiceRunsDepsModuleOffline(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "app-test.db"))
 	depsDir := filepath.Join("..", "..", "testdata", "sample-deps")
 	svc, err := NewLocalService(depsDir, config.Result{Config: config.Default()})
 	if err != nil {
@@ -69,6 +71,7 @@ func TestLocalServiceRunsDepsModuleOffline(t *testing.T) {
 }
 
 func TestLocalServiceRunsDomainModuleOffline(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "app-test.db"))
 	svc, err := NewLocalService(".", config.Result{Config: config.Default()})
 	if err != nil {
 		t.Fatalf("NewLocalService failed: %v", err)
@@ -97,6 +100,7 @@ func TestLocalServiceRunsDomainModuleOffline(t *testing.T) {
 }
 
 func TestLocalServiceRunsCodeModule(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "app-test.db"))
 	codeDir := filepath.Join("..", "..", "testdata", "sample-code")
 	svc, err := NewLocalService(codeDir, config.Result{Config: config.Default()})
 	if err != nil {
@@ -112,6 +116,43 @@ func TestLocalServiceRunsCodeModule(t *testing.T) {
 	}
 	if rep.Summary.TotalFindings < 9 {
 		t.Fatalf("expected at least 9 sample-code findings, got %d", rep.Summary.TotalFindings)
+	}
+}
+
+func TestLocalServicePersistsAndQueriesHistory(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "sentinel-test.db"))
+
+	sampleDir := filepath.Join("..", "..", "testdata", "sample-secrets")
+	svc, err := NewLocalService(sampleDir, config.Result{Config: config.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := svc.StartScan(context.Background(), ScanRequest{
+		Target:  sampleDir,
+		Modules: []string{"secrets"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	scans, err := svc.History(context.Background(), 10)
+	if err != nil || len(scans) != 1 || scans[0].ID != rep.Scan.ID {
+		t.Fatalf("expected 1 persisted scan %s, got %+v (err=%v)", rep.Scan.ID, scans, err)
+	}
+
+	gotFindings, err := svc.Findings(context.Background(), rep.Scan.ID, "", 10)
+	if err != nil || len(gotFindings) != 2 {
+		t.Fatalf("expected 2 persisted findings, got %+v (err=%v)", gotFindings, err)
+	}
+
+	loadedRep, err := svc.GetReport(context.Background(), rep.Scan.ID)
+	if err != nil || loadedRep.Scan.ID != rep.Scan.ID {
+		t.Fatalf("expected GetReport %s, got %+v (err=%v)", rep.Scan.ID, loadedRep, err)
+	}
+
+	cleared, err := svc.ClearHistory(context.Background(), 0)
+	if err != nil || cleared != 1 {
+		t.Fatalf("expected 1 cleared scan, got %d (err=%v)", cleared, err)
 	}
 }
 

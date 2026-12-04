@@ -133,3 +133,57 @@ func TestWriteTextFormatsDomainAssessment(t *testing.T) {
 		}
 	}
 }
+
+func TestMarshalSARIFAndHTML(t *testing.T) {
+	rep := findings.Report{
+		SchemaVersion: findings.SchemaVersion,
+		Tool: findings.ToolInfo{
+			Name:           "denvora-sentinel",
+			Command:        "dvs",
+			Version:        "0.7.0-test",
+			RuleSetVersion: "2026.12.0",
+		},
+		Scan: findings.Scan{
+			ID:      "scn_sarif_html",
+			Target:  ".",
+			Modules: []string{"secrets", "code"},
+		},
+		Summary: findings.Summary{FilesScanned: 2, TotalFindings: 1},
+		Findings: []findings.Finding{{
+			ID:          "fnd_abc",
+			RuleID:      "CODE-JS-003",
+			Module:      "code",
+			Title:       "DOM HTML Injection Sink <script>alert(1)</script>",
+			Severity:    findings.SeverityHigh,
+			Confidence:  findings.ConfidenceMedium,
+			Path:        "src/app.js",
+			Line:        12,
+			Evidence:    "el.innerHTML = <xss>",
+			Remediation: "Use textContent",
+		}},
+	}
+
+	sarifBytes, err := MarshalSARIF(rep)
+	if err != nil {
+		t.Fatalf("MarshalSARIF failed: %v", err)
+	}
+	var sarifDoc map[string]any
+	if err := json.Unmarshal(sarifBytes, &sarifDoc); err != nil {
+		t.Fatalf("invalid SARIF JSON: %v", err)
+	}
+	if sarifDoc["version"] != "2.1.0" || !strings.Contains(string(sarifBytes), "CODE-JS-003") {
+		t.Fatalf("unexpected SARIF output:\n%s", string(sarifBytes))
+	}
+
+	htmlBytes, err := MarshalHTML(rep)
+	if err != nil {
+		t.Fatalf("MarshalHTML failed: %v", err)
+	}
+	htmlStr := string(htmlBytes)
+	if !strings.Contains(htmlStr, "&lt;script&gt;alert(1)&lt;/script&gt;") {
+		t.Fatal("expected HTML template to escape <script> tag")
+	}
+	if strings.Contains(htmlStr, "https://cdn.") || strings.Contains(htmlStr, "fonts.googleapis.com") {
+		t.Fatal("HTML report must remain self-contained without external CDNs")
+	}
+}

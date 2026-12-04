@@ -71,3 +71,11 @@ type Service interface {
 	Snapshot(ctx context.Context) (DashboardSnapshot, error)
 	StartScan(ctx context.Context, req ScanRequest) (findings.Report, error)
 }
+
+// HistoryProvider is implemented by services backed by sanitized local persistence.
+type HistoryProvider interface {
+	History(ctx context.Context, limit int) ([]findings.Scan, error)
+	Findings(ctx context.Context, scanID string, severity findings.Severity, limit int) ([]findings.Finding, error)
+	GetReport(ctx context.Context, scanID string) (findings.Report, error)
+	ClearHistory(ctx context.Context, olderThan time.Duration) (int64, error)
+}

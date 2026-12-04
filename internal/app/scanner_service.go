@@ -22,6 +22,7 @@ import (
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/engine"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/githistory"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/secrets"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/storage"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/version"
 )
 
@@ -132,8 +133,8 @@ func (s *LocalService) Modules() []ModuleDescriptor {
 			ID:              "reports",
 			Name:            "Reporting & History",
 			TargetVersion:   "v0.7",
-			Status:          ModulePlanned,
-			Description:     "Sanitized pure-Go SQLite history and HTML/SARIF report exports (JSON v1 active in v0.2+).",
+			Status:          ModuleImplemented,
+			Description:     "Sanitized pure-Go SQLite history and JSON/HTML/SARIF 2.1.0 report exports.",
 			SupportedInputs: []string{"Completed scans"},
 		},
 	}
@@ -152,31 +153,50 @@ func (s *LocalService) Rules() ([]rules.Rule, string) {
 }
 
 // Snapshot returns live session scan state (no fabricated findings).
-func (s *LocalService) Snapshot(_ context.Context) (DashboardSnapshot, error) {
+func (s *LocalService) Snapshot(ctx context.Context) (DashboardSnapshot, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	last := s.lastReport
+	recent := append([]findings.Scan(nil), s.recentScans...)
+	s.mu.Unlock()
 
 	snap := DashboardSnapshot{
 		Target:          s.target,
 		UsingSampleData: false,
 		Config:          s.cfg,
 		Modules:         s.Modules(),
-		RecentScans:     append([]findings.Scan(nil), s.recentScans...),
+		RecentScans:     recent,
 	}
-	if s.lastReport != nil {
-		snap.Summary = s.lastReport.Summary
-		snap.Findings = append([]findings.Finding(nil), s.lastReport.Findings...)
-		snap.DomainAssessment = s.lastReport.DomainAssessment
-		if s.lastReport.DomainAssessment != nil {
+	if last != nil {
+		snap.Summary = last.Summary
+		snap.Findings = append([]findings.Finding(nil), last.Findings...)
+		snap.DomainAssessment = last.DomainAssessment
+		if last.DomainAssessment != nil {
 			snap.Notice = fmt.Sprintf("Domain %s assessed: %s (risk score %d/100).",
-				s.lastReport.DomainAssessment.Target, s.lastReport.DomainAssessment.Verdict, s.lastReport.DomainAssessment.RiskScore)
+				last.DomainAssessment.Target, last.DomainAssessment.Verdict, last.DomainAssessment.RiskScore)
 		} else {
 			snap.Notice = fmt.Sprintf("Last scan %s completed (%d findings across %d files).",
-				s.lastReport.Scan.ID, s.lastReport.Summary.TotalFindings, s.lastReport.Summary.FilesScanned)
+				last.Scan.ID, last.Summary.TotalFindings, last.Summary.FilesScanned)
 		}
-	} else {
-		snap.Notice = "Ready — press r to run local security scanners (no fabricated findings)."
+		return snap, nil
 	}
+
+	if s.cfg.Config.History.Enabled {
+		if st, err := storage.Open(""); err == nil {
+			defer func() { _ = st.Close() }()
+			if scans, err := st.ListScans(ctx, 20); err == nil && len(scans) > 0 {
+				snap.RecentScans = scans
+				if rep, err := st.GetReport(ctx, scans[0].ID); err == nil {
+					snap.Summary = rep.Summary
+					snap.Findings = rep.Findings
+					snap.DomainAssessment = rep.DomainAssessment
+					snap.Notice = fmt.Sprintf("Loaded scan %s from local history (%d findings).", rep.Scan.ID, rep.Summary.TotalFindings)
+					return snap, nil
+				}
+			}
+		}
+	}
+
+	snap.Notice = "Ready — press r to run local security scanners or d to inspect a domain/URL."
 	return snap, nil
 }
 
@@ -393,12 +413,87 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 		Diagnostics:      allDiags,
 	}
 
+	if s.cfg.Config.History.Enabled && !req.NoHistory {
+		if st, storeErr := storage.Open(""); storeErr == nil {
+			if _, pruneErr := st.PruneRetention(ctx, s.cfg.Config.History.RetentionDays); pruneErr != nil {
+				rep.Diagnostics = append(rep.Diagnostics, findings.Diagnostic{
+					Level:     findings.DiagWarn,
+					Code:      "HISTORY_PRUNE_WARN",
+					Message:   pruneErr.Error(),
+					Scanner:   "storage",
+					Timestamp: time.Now().UTC(),
+				})
+			}
+			if saveErr := st.SaveReport(ctx, rep); saveErr != nil {
+				rep.Diagnostics = append(rep.Diagnostics, findings.Diagnostic{
+					Level:     findings.DiagWarn,
+					Code:      "HISTORY_SAVE_WARN",
+					Message:   saveErr.Error(),
+					Scanner:   "storage",
+					Timestamp: time.Now().UTC(),
+				})
+			}
+			_ = st.Close()
+		} else {
+			rep.Diagnostics = append(rep.Diagnostics, findings.Diagnostic{
+				Level:     findings.DiagWarn,
+				Code:      "HISTORY_UNAVAILABLE",
+				Message:   storeErr.Error(),
+				Scanner:   "storage",
+				Timestamp: time.Now().UTC(),
+			})
+		}
+	}
+
 	s.mu.Lock()
 	s.lastReport = &rep
 	s.recentScans = append([]findings.Scan{scanMeta}, s.recentScans...)
 	s.mu.Unlock()
 
 	return rep, nil
+}
+
+// History lists persisted scan metadata entries from local SQLite storage.
+func (s *LocalService) History(ctx context.Context, limit int) ([]findings.Scan, error) {
+	st, err := storage.Open("")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = st.Close() }()
+	return st.ListScans(ctx, limit)
+}
+
+// Findings queries persisted sanitized findings optionally filtered by scan ID and severity.
+func (s *LocalService) Findings(ctx context.Context, scanID string, severity findings.Severity, limit int) ([]findings.Finding, error) {
+	st, err := storage.Open("")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = st.Close() }()
+	return st.ListFindings(ctx, scanID, severity, limit)
+}
+
+// GetReport retrieves a persisted sanitized report by scanID (or latest when empty).
+func (s *LocalService) GetReport(ctx context.Context, scanID string) (findings.Report, error) {
+	st, err := storage.Open("")
+	if err != nil {
+		return findings.Report{}, err
+	}
+	defer func() { _ = st.Close() }()
+	return st.GetReport(ctx, scanID)
+}
+
+// ClearHistory deletes persisted scan records (all, or older than olderThan when positive).
+func (s *LocalService) ClearHistory(ctx context.Context, olderThan time.Duration) (int64, error) {
+	st, err := storage.Open("")
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = st.Close() }()
+	if olderThan > 0 {
+		return st.PruneOlderThan(ctx, time.Now().UTC().Add(-olderThan))
+	}
+	return st.ClearAll(ctx)
 }
 
 func newScanID() string {

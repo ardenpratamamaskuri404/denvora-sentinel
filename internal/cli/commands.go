@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +20,7 @@ import (
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/domain"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/engine"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/githistory"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/storage"
 	"github.com/spf13/cobra"
 )
 
@@ -216,7 +220,7 @@ func newGitHistoryCmd(state *appState) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json)")
+	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json|sarif|html)")
 	cmd.Flags().StringVar(&outputPath, "output", "", "write output report to path")
 	cmd.Flags().StringVar(&failOn, "fail-on", "", "exit with code 3 when findings meet or exceed severity")
 	cmd.Flags().BoolVar(&noHistory, "no-history", false, "do not persist scan metadata in local history")
@@ -295,7 +299,7 @@ func newDomainInspectSubcommand(state *appState, use, short string, kind domain.
 		},
 	}
 
-	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json)")
+	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json|sarif|html)")
 	cmd.Flags().StringVar(&outputPath, "output", "", "write output report to path")
 	cmd.Flags().StringVar(&failOn, "fail-on", "", "exit with code 3 when findings meet or exceed severity")
 	cmd.Flags().BoolVar(&noHistory, "no-history", false, "do not persist inspection metadata in local history")
@@ -311,11 +315,9 @@ func validateOutputFlags(cmd *cobra.Command, state *appState, format, failOn *st
 	}
 	*format = strings.ToLower(strings.TrimSpace(*format))
 	switch *format {
-	case "text", "json":
-	case "sarif":
-		return newInvalidArgsError(fmt.Errorf("--format sarif is scheduled for v0.7"))
+	case "text", "json", "sarif", "html":
 	default:
-		return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected text or json", *format))
+		return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected text, json, sarif, or html", *format))
 	}
 
 	if !cmd.Flags().Changed("fail-on") {
@@ -398,7 +400,7 @@ func newScannerSubcommand(state *appState, spec scannerCmdSpec) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json)")
+	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json|sarif|html)")
 	cmd.Flags().StringVar(&outputPath, "output", "", "write output report to path")
 	cmd.Flags().StringArrayVar(&excludes, "exclude", nil, "exclude glob pattern (repeatable)")
 	cmd.Flags().StringVar(&failOn, "fail-on", "", "exit with code 3 when findings meet or exceed severity")
@@ -411,8 +413,22 @@ func newScannerSubcommand(state *appState, spec scannerCmdSpec) *cobra.Command {
 }
 
 func emitScanOutput(cmd *cobra.Command, rep findings.Report, format, outputPath string, verbose, quiet bool) error {
-	if format == "json" {
-		raw, err := report.MarshalJSON(rep)
+	switch format {
+	case "json", "sarif", "html":
+		var (
+			raw   []byte
+			err   error
+			label = strings.ToUpper(format)
+		)
+		switch format {
+		case "json":
+			raw, err = report.MarshalJSON(rep)
+		case "sarif":
+			raw, err = report.MarshalSARIF(rep)
+			label = "SARIF 2.1.0"
+		case "html":
+			raw, err = report.MarshalHTML(rep)
+		}
 		if err != nil {
 			return err
 		}
@@ -421,7 +437,7 @@ func emitScanOutput(cmd *cobra.Command, rep findings.Report, format, outputPath 
 				return err
 			}
 			if !quiet {
-				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Wrote JSON report to %s (%d findings)\n", outputPath, rep.Summary.TotalFindings)
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s report to %s (%d findings)\n", label, outputPath, rep.Summary.TotalFindings)
 			}
 			return nil
 		}
@@ -457,86 +473,273 @@ func meetsThreshold(list []findings.Finding, threshold findings.Severity) bool {
 	return false
 }
 
-func newFindingsCmd(_ *appState) *cobra.Command {
+func newFindingsCmd(state *appState) *cobra.Command {
 	var scanID, severity, format string
+	var limit int
+
 	cmd := &cobra.Command{
 		Use:   "findings",
-		Short: "Browse persisted findings from a prior scan (v0.6)",
+		Short: "Browse persisted sanitized findings from local history",
 		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			if severity != "" && !findings.Severity(strings.ToLower(severity)).Valid() {
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			format = strings.ToLower(strings.TrimSpace(format))
+			if format != "text" && format != "json" {
+				return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected text or json", format))
+			}
+			sev := findings.Severity(strings.ToLower(strings.TrimSpace(severity)))
+			if sev != "" && !sev.Valid() {
 				return newInvalidArgsError(fmt.Errorf("invalid --severity %q", severity))
 			}
-			return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("persisted findings lookup is scheduled for v0.6: %w", app.ErrNotImplemented)}
+
+			svc, err := state.serviceFor(".")
+			if err != nil {
+				return err
+			}
+			hp, ok := svc.(app.HistoryProvider)
+			if !ok {
+				return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("history provider unavailable: %w", app.ErrNotImplemented)}
+			}
+			list, err := hp.Findings(cmd.Context(), scanID, sev, limit)
+			if err != nil {
+				return &ExitError{Code: ExitUnavailable, Err: err}
+			}
+
+			if format == "json" {
+				if list == nil {
+					list = []findings.Finding{}
+				}
+				enc := json.NewEncoder(cmd.OutOrStdout())
+				enc.SetEscapeHTML(false)
+				enc.SetIndent("", "  ")
+				return enc.Encode(list)
+			}
+
+			if len(list) == 0 {
+				_, _ = fmt.Fprintln(cmd.OutOrStdout(), "No persisted findings found.")
+				return nil
+			}
+			for i, f := range list {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "[%d] [%s] %s (%s) — %s:%d | %s\n",
+					i+1, strings.ToUpper(string(f.Severity)), f.Title, f.RuleID, f.Path, f.Line, f.Evidence)
+			}
+			return nil
 		},
 	}
 	cmd.Flags().StringVar(&scanID, "scan-id", "", "target scan identifier")
 	cmd.Flags().StringVar(&severity, "severity", "", "filter by severity")
 	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json)")
+	cmd.Flags().IntVar(&limit, "limit", 100, "maximum number of findings to display")
 	return cmd
 }
 
-func newHistoryCmd(_ *appState) *cobra.Command {
-	var before string
+func newHistoryCmd(state *appState) *cobra.Command {
+	var before, format string
 	var yes bool
+	var limit int
 
 	historyCmd := &cobra.Command{
 		Use:   "history",
-		Short: "List saved local scan history (v0.6)",
+		Short: "List saved local scan history",
 		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("SQLite scan history is scheduled for v0.6: %w", app.ErrNotImplemented)}
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			format = strings.ToLower(strings.TrimSpace(format))
+			if format != "text" && format != "json" {
+				return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected text or json", format))
+			}
+			svc, err := state.serviceFor(".")
+			if err != nil {
+				return err
+			}
+			hp, ok := svc.(app.HistoryProvider)
+			if !ok {
+				return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("history provider unavailable: %w", app.ErrNotImplemented)}
+			}
+			scans, err := hp.History(cmd.Context(), limit)
+			if err != nil {
+				return &ExitError{Code: ExitUnavailable, Err: err}
+			}
+			if format == "json" {
+				if scans == nil {
+					scans = []findings.Scan{}
+				}
+				enc := json.NewEncoder(cmd.OutOrStdout())
+				enc.SetEscapeHTML(false)
+				enc.SetIndent("", "  ")
+				return enc.Encode(scans)
+			}
+			if len(scans) == 0 {
+				_, _ = fmt.Fprintln(cmd.OutOrStdout(), "No scan history recorded yet.")
+				return nil
+			}
+			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "SCAN ID           STATUS     FINDINGS  MODULES                     TARGET")
+			for _, sc := range scans {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%-17s %-10s %-9d %-27s %s\n",
+					sc.ID, sc.Status, sc.FindingCount, strings.Join(sc.Modules, ","), sc.Target)
+			}
+			return nil
 		},
 	}
+	historyCmd.Flags().StringVar(&format, "format", "text", "output format (text|json)")
+	historyCmd.Flags().IntVar(&limit, "limit", 25, "maximum number of recent scans to show")
 
 	clearCmd := &cobra.Command{
 		Use:   "clear",
-		Short: "Delete saved local scan history entries (v0.6/v0.7)",
+		Short: "Delete saved local scan history entries",
 		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !yes {
 				return newInvalidArgsError(fmt.Errorf("destructive action requires --yes confirmation"))
 			}
-			return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("history clearing is scheduled for v0.6/v0.7: %w", app.ErrNotImplemented)}
+			dur, err := parseBeforeDuration(before)
+			if err != nil {
+				return newInvalidArgsError(err)
+			}
+			svc, err := state.serviceFor(".")
+			if err != nil {
+				return err
+			}
+			hp, ok := svc.(app.HistoryProvider)
+			if !ok {
+				return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("history provider unavailable: %w", app.ErrNotImplemented)}
+			}
+			removed, err := hp.ClearHistory(cmd.Context(), dur)
+			if err != nil {
+				return &ExitError{Code: ExitUnavailable, Err: err}
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Removed %d scan history entry(ies).\n", removed)
+			return nil
 		},
 	}
-	clearCmd.Flags().StringVar(&before, "before", "", "prune scans older than duration (e.g. 30d)")
+	clearCmd.Flags().StringVar(&before, "before", "", "prune scans older than duration (e.g. 30d or 24h)")
 	clearCmd.Flags().BoolVar(&yes, "yes", false, "confirm history deletion without prompt")
 
 	historyCmd.AddCommand(clearCmd)
 	return historyCmd
 }
 
-func newReportCmd(_ *appState) *cobra.Command {
+func newReportCmd(state *appState) *cobra.Command {
 	var format, outputPath, scanID string
 	cmd := &cobra.Command{
 		Use:   "report",
-		Short: "Export a report from a saved scan ID (v0.6/v0.7; use scan --format json now)",
+		Short: "Export a report from a saved scan ID (json, html, sarif)",
 		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			format = strings.ToLower(strings.TrimSpace(format))
 			if format != "json" && format != "html" && format != "sarif" {
 				return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected json, html, or sarif", format))
 			}
-			return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("stored-scan report export is scheduled for v0.6/v0.7 (use 'dvs scan <path> --format json' in v0.2): %w", app.ErrNotImplemented)}
+			svc, err := state.serviceFor(".")
+			if err != nil {
+				return err
+			}
+			hp, ok := svc.(app.HistoryProvider)
+			if !ok {
+				return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("history provider unavailable: %w", app.ErrNotImplemented)}
+			}
+			rep, err := hp.GetReport(cmd.Context(), scanID)
+			if err != nil {
+				if errors.Is(err, storage.ErrScanNotFound) {
+					return &ExitError{Code: ExitUnavailable, Err: err}
+				}
+				return &ExitError{Code: ExitGeneralError, Err: err}
+			}
+			return emitScanOutput(cmd, rep, format, outputPath, state.verbose, state.quiet)
 		},
 	}
 	cmd.Flags().StringVar(&format, "format", "json", "report format (json|html|sarif)")
 	cmd.Flags().StringVar(&outputPath, "output", "", "destination file path")
-	cmd.Flags().StringVar(&scanID, "scan-id", "", "scan ID to export")
+	cmd.Flags().StringVar(&scanID, "scan-id", "", "scan ID to export (defaults to latest)")
 	return cmd
 }
 
 func newInitCmd(_ *appState) *cobra.Command {
-	var force bool
+	var (
+		force      bool
+		outputPath string
+	)
 	cmd := &cobra.Command{
 		Use:   "init",
-		Short: "Scaffold a project .dvs.yaml configuration file (v0.7)",
+		Short: "Scaffold a project .dvs.yaml configuration file",
 		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("dvs init is scheduled for v0.7: %w", app.ErrNotImplemented)}
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			dest := strings.TrimSpace(outputPath)
+			if dest == "" {
+				dest = ".dvs.yaml"
+			}
+			if !force {
+				if _, err := os.Stat(dest); err == nil {
+					return &ExitError{
+						Code: ExitGeneralError,
+						Err:  fmt.Errorf("%s already exists (pass --force to overwrite)", dest),
+					}
+				} else if !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+			}
+			dir := filepath.Dir(dest)
+			if dir != "." && dir != "" {
+				if err := os.MkdirAll(dir, 0o750); err != nil {
+					return err
+				}
+			}
+			if err := os.WriteFile(dest, []byte(defaultDVSConfigYAML), 0o600); err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Created %s\n", dest)
+			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "overwrite existing .dvs.yaml")
+	cmd.Flags().StringVar(&outputPath, "output", ".dvs.yaml", "destination config path")
 	return cmd
 }
+
+func parseBeforeDuration(raw string) (time.Duration, error) {
+	trimmed := strings.ToLower(strings.TrimSpace(raw))
+	if trimmed == "" {
+		return 0, nil
+	}
+	if strings.HasSuffix(trimmed, "d") {
+		daysStr := strings.TrimSuffix(trimmed, "d")
+		days, err := strconv.Atoi(daysStr)
+		if err != nil || days <= 0 {
+			return 0, fmt.Errorf("invalid --before duration %q", raw)
+		}
+		return time.Duration(days) * 24 * time.Hour, nil
+	}
+	dur, err := time.ParseDuration(trimmed)
+	if err != nil || dur <= 0 {
+		return 0, fmt.Errorf("invalid --before duration %q", raw)
+	}
+	return dur, nil
+}
+
+const defaultDVSConfigYAML = `version: 1
+
+scan:
+  exclude:
+    - ".git/**"
+    - "node_modules/**"
+    - "vendor/**"
+    - "dist/**"
+    - "build/**"
+  max_file_size_bytes: 2097152
+  follow_symlinks: false
+  offline: false
+
+history:
+  enabled: true
+  retention_days: 90
+
+output:
+  format: text
+  no_color: false
+  fail_on: ""
+
+rules:
+  disabled: []
+
+allowlist:
+  paths: []
+  rules: []
+`

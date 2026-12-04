@@ -332,12 +332,12 @@ func (m Model) renderModules(width int) string {
 func (m Model) renderReports(width int) string {
 	lines := []string{
 		m.theme.PanelTitle.Render("REPORT EXPORTS"),
-		"Supported formats across release milestones:",
-		"  - JSON (schema v1.0.0)   [v0.2]",
-		"  - HTML (self-contained)  [v0.6]",
-		"  - SARIF 2.1.0 (CI/CD)    [v0.7]",
+		"Supported export formats (active in v0.7):",
+		"  - JSON (schema v1.0.0)   [dvs report --format json]",
+		"  - HTML (self-contained)  [dvs report --format html]",
+		"  - SARIF 2.1.0 (CI/CD)    [dvs report --format sarif]",
 		"",
-		m.theme.Muted.Render("All exports enforce secret redaction prior to serialization."),
+		m.theme.Muted.Render("All exports enforce secret redaction prior to serialization and persistence."),
 	}
 	return m.theme.Panel.Width(max(width-2, 24)).Render(strings.Join(lines, "\n"))
 }

@@ -37,6 +37,9 @@ func runTestCmd(t *testing.T, opts RootOptions, args ...string) (string, string,
 	if opts.UserConfigPath == "" {
 		opts.UserConfigPath = filepath.Join(opts.WorkDir, "missing-user.yaml")
 	}
+	if os.Getenv("DVS_DB_PATH") == "" {
+		t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "test-history.db"))
+	}
 
 	cmd := NewRootCmd(opts)
 	cmd.SetArgs(args)
@@ -184,11 +187,6 @@ func TestScanMissingTargetAndPlannedCommands(t *testing.T) {
 	if got := ExitCode(err); got != ExitUnavailable {
 		t.Fatalf("expected exit code %d for missing target, got %d (err=%v)", ExitUnavailable, got, err)
 	}
-
-	_, _, err = runTestCmd(t, RootOptions{}, "findings")
-	if got := ExitCode(err); got != ExitUnavailable {
-		t.Fatalf("expected exit code %d for planned v0.7 command, got %d", ExitUnavailable, got)
-	}
 }
 
 func TestDepsCommandOfflineAndExitThreshold(t *testing.T) {
@@ -256,6 +254,65 @@ func TestCodeAndGitHistoryCommands(t *testing.T) {
 	_, _, err = runTestCmd(t, RootOptions{}, "git-history", nonGit)
 	if got := ExitCode(err); got != ExitUnavailable {
 		t.Fatalf("expected exit code %d for non-git dir, got %d", ExitUnavailable, got)
+	}
+}
+
+func TestV07HistoryReportFindingsAndInitEndToEnd(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "cli-history.db"))
+
+	sampleSecrets := filepath.Join("..", "..", "testdata", "sample-secrets")
+	sarifPath := filepath.Join(t.TempDir(), "out.sarif")
+	_, _, err := runTestCmd(t, RootOptions{}, "secrets", sampleSecrets, "--format", "sarif", "--output", sarifPath)
+	if err != nil {
+		t.Fatalf("secrets --format sarif failed: %v", err)
+	}
+	// #nosec G304 -- reading sarif output in t.TempDir().
+	sarifRaw, err := os.ReadFile(sarifPath)
+	if err != nil || !strings.Contains(string(sarifRaw), `"2.1.0"`) {
+		t.Fatalf("unexpected SARIF file (%v): %s", err, string(sarifRaw))
+	}
+
+	histOut, _, err := runTestCmd(t, RootOptions{}, "history")
+	if err != nil || !strings.Contains(histOut, "scn_") {
+		t.Fatalf("expected persisted scan in history (%v):\n%s", err, histOut)
+	}
+
+	findOut, _, err := runTestCmd(t, RootOptions{}, "findings", "--severity", "high")
+	if err != nil || !strings.Contains(findOut, "SEC-URI-001") {
+		t.Fatalf("expected persisted high finding (<nil>): %v\n%s", err, findOut)
+	}
+	allFindOut, _, err := runTestCmd(t, RootOptions{}, "findings")
+	if err != nil || !strings.Contains(allFindOut, "SEC-GENERIC-001") {
+		t.Fatalf("expected SEC-GENERIC-001 in unfiltered findings (%v):\n%s", err, allFindOut)
+	}
+
+	htmlPath := filepath.Join(t.TempDir(), "report.html")
+	_, _, err = runTestCmd(t, RootOptions{}, "report", "--format", "html", "--output", htmlPath)
+	if err != nil {
+		t.Fatalf("dvs report --format html failed: %v", err)
+	}
+	// #nosec G304 -- reading HTML output in t.TempDir().
+	htmlRaw, err := os.ReadFile(htmlPath)
+	if err != nil || !strings.Contains(string(htmlRaw), "Denvora Sentinel") {
+		t.Fatalf("unexpected HTML report (%v)", err)
+	}
+
+	clearOut, _, err := runTestCmd(t, RootOptions{}, "history", "clear", "--yes")
+	if err != nil || !strings.Contains(clearOut, "Removed 1") {
+		t.Fatalf("expected 1 scan cleared (%v):\n%s", err, clearOut)
+	}
+
+	cfgPath := filepath.Join(t.TempDir(), ".dvs.yaml")
+	_, _, err = runTestCmd(t, RootOptions{}, "init", "--output", cfgPath)
+	if err != nil {
+		t.Fatalf("dvs init failed: %v", err)
+	}
+	if _, err := os.Stat(cfgPath); err != nil {
+		t.Fatalf("expected scaffolded config file at %s: %v", cfgPath, err)
+	}
+	_, _, err = runTestCmd(t, RootOptions{}, "init", "--output", cfgPath)
+	if err == nil {
+		t.Fatal("expected init without --force to refuse overwriting existing file")
 	}
 }
 

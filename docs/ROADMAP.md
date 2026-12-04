@@ -88,11 +88,11 @@
 
 ## v0.7 — Reporting, SQLite History, SARIF & Policy Gates
 
-- [ ] Finalize versioned JSON schema (`1.0.0`) and add SARIF 2.1.0 output for GitHub Code Scanning.
-- [ ] Add optional pure-Go SQLite history (`modernc.org/sqlite`) with sanitized metadata only.
-- [ ] Add scan detail, history views, `dvs history clear`, and retention pruning.
-- [ ] Add accessible self-contained local HTML report export.
-- [ ] Add `dvs init` to scaffold `.dvs.yaml` and verify `--fail-on <severity>` exit gates across CI.
+- [x] Finalize versioned JSON schema (`1.0.0`) and add SARIF 2.1.0 output for GitHub Code Scanning.
+- [x] Add optional pure-Go SQLite history (`modernc.org/sqlite`) with sanitized metadata only.
+- [x] Add scan detail, history views, `dvs history clear`, and retention pruning.
+- [x] Add accessible self-contained local HTML report export.
+- [x] Add `dvs init` to scaffold `.dvs.yaml` and verify `--fail-on <severity>` exit gates across CI.
 
 **Exit criteria:** reports are sanitized, reproducible, and CI-ready across JSON, HTML, and SARIF.
 
