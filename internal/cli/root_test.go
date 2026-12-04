@@ -234,6 +234,31 @@ func TestDomainAndURLCommandsOffline(t *testing.T) {
 	}
 }
 
+func TestCodeAndGitHistoryCommands(t *testing.T) {
+	sampleCodeDir := filepath.Join("..", "..", "testdata", "sample-code")
+	out, _, err := runTestCmd(t, RootOptions{}, "code", sampleCodeDir, "--format", "json", "--fail-on", "high")
+	if got := ExitCode(err); got != ExitThreshold {
+		t.Fatalf("expected exit code %d for high code finding, got %d (err=%v)", ExitThreshold, got, err)
+	}
+	if !strings.Contains(out, "CODE-PY-001") || !strings.Contains(out, "CODE-GO-002") {
+		t.Fatalf("unexpected code JSON output:\n%s", out)
+	}
+
+	hookOut, _, err := runTestCmd(t, RootOptions{}, "git-history", "--print-hook")
+	if err != nil {
+		t.Fatalf("expected --print-hook exit 0, got %v", err)
+	}
+	if !strings.Contains(hookOut, "dvs secrets") {
+		t.Fatalf("unexpected pre-commit hook script:\n%s", hookOut)
+	}
+
+	nonGit := t.TempDir()
+	_, _, err = runTestCmd(t, RootOptions{}, "git-history", nonGit)
+	if got := ExitCode(err); got != ExitUnavailable {
+		t.Fatalf("expected exit code %d for non-git dir, got %d", ExitUnavailable, got)
+	}
+}
+
 func TestAuditConfigCommandAndRulesFilter(t *testing.T) {
 	out, _, err := runTestCmd(t, RootOptions{}, "rules", "--module", "audit-config", "--format", "json")
 	if err != nil {

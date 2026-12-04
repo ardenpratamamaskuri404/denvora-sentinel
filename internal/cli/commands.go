@@ -16,6 +16,7 @@ import (
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/rules"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/domain"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/engine"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/githistory"
 	"github.com/spf13/cobra"
 )
 
@@ -93,7 +94,7 @@ func newScanCmd(state *appState) *cobra.Command {
 	return newScannerSubcommand(state, scannerCmdSpec{
 		use:         "scan <path>",
 		short:       "Run enabled local scanners against a project directory",
-		modules:     []string{"secrets", "audit-config", "deps"},
+		modules:     []string{"secrets", "audit-config", "deps", "code"},
 		allowCtx:    false,
 		implemented: true,
 	})
@@ -127,6 +128,104 @@ func newDepsCmd(state *appState) *cobra.Command {
 		allowCtx:    false,
 		implemented: true,
 	})
+}
+
+func newCodeCmd(state *appState) *cobra.Command {
+	return newScannerSubcommand(state, scannerCmdSpec{
+		use:         "code <path>",
+		short:       "Run heuristic Go, JS/TS, and Python code security checks",
+		modules:     []string{"code"},
+		allowCtx:    false,
+		implemented: true,
+	})
+}
+
+func newGitHistoryCmd(state *appState) *cobra.Command {
+	var (
+		format      string
+		outputPath  string
+		failOn      string
+		noHistory   bool
+		maxCommits  int
+		showContext bool
+		printHook   bool
+		installHook bool
+		forceHook   bool
+	)
+
+	cmd := &cobra.Command{
+		Use:   "git-history [path]",
+		Short: "Scan Git commit history for leaked secrets with redaction and optional pre-commit hook",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			target := "."
+			if len(args) == 1 {
+				target = args[0]
+			}
+			if printHook {
+				_, _ = fmt.Fprint(cmd.OutOrStdout(), githistory.PreCommitHookScript())
+				return nil
+			}
+			if installHook {
+				hookPath, err := githistory.InstallPreCommitHook(cmd.Context(), target, forceHook)
+				if err != nil {
+					if errors.Is(err, engine.ErrTargetUnavailable) {
+						return &ExitError{Code: ExitUnavailable, Err: err}
+					}
+					return &ExitError{Code: ExitGeneralError, Err: err}
+				}
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Installed Denvora Sentinel pre-commit hook at %s\n", hookPath)
+				return nil
+			}
+
+			if err := validateOutputFlags(cmd, state, &format, &failOn); err != nil {
+				return err
+			}
+			if maxCommits < 0 {
+				return newInvalidArgsError(errors.New("--max-commits must be non-negative"))
+			}
+
+			svc, err := state.serviceFor(".")
+			if err != nil {
+				return err
+			}
+			rep, err := svc.StartScan(cmd.Context(), app.ScanRequest{
+				Target:      target,
+				Modules:     []string{"git-history"},
+				NoHistory:   noHistory,
+				ShowContext: showContext,
+				MaxCommits:  maxCommits,
+				FailOn:      findings.Severity(failOn),
+			})
+			if err != nil {
+				if errors.Is(err, engine.ErrTargetUnavailable) {
+					return &ExitError{Code: ExitUnavailable, Err: err}
+				}
+				return &ExitError{Code: ExitScanIncomplete, Err: err}
+			}
+			if err := emitScanOutput(cmd, rep, format, outputPath, state.verbose, state.quiet); err != nil {
+				return err
+			}
+			if failOn != "" && meetsThreshold(rep.Findings, findings.Severity(failOn)) {
+				return &ExitError{
+					Code: ExitThreshold,
+					Err:  fmt.Errorf("git history scan detected leaks at or above %s threshold", failOn),
+				}
+			}
+			return nil
+		},
+	}
+
+	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json)")
+	cmd.Flags().StringVar(&outputPath, "output", "", "write output report to path")
+	cmd.Flags().StringVar(&failOn, "fail-on", "", "exit with code 3 when findings meet or exceed severity")
+	cmd.Flags().BoolVar(&noHistory, "no-history", false, "do not persist scan metadata in local history")
+	cmd.Flags().IntVar(&maxCommits, "max-commits", 100, "maximum number of recent commits to scan")
+	cmd.Flags().BoolVar(&showContext, "show-context", false, "include redacted diff line context")
+	cmd.Flags().BoolVar(&printHook, "print-hook", false, "print recommended .git/hooks/pre-commit script and exit")
+	cmd.Flags().BoolVar(&installHook, "install-hook", false, "install pre-commit hook script into target repository")
+	cmd.Flags().BoolVar(&forceHook, "force", false, "overwrite existing pre-commit hook when used with --install-hook")
+	return cmd
 }
 
 func newDomainCmd(state *appState) *cobra.Command {
