@@ -55,6 +55,11 @@ func LoadConfigAudit() ([]Rule, string, error) {
 	return ParseYAML(rulesassets.ConfigYAML)
 }
 
+// LoadCodeRules parses and compiles Sentinel's embedded Go/JS/TS/Python code analyzer rules.
+func LoadCodeRules() ([]Rule, string, error) {
+	return ParseYAML(rulesassets.CodeYAML)
+}
+
 // LoadAll parses and compiles all built-in Sentinel rule catalogs.
 func LoadAll() ([]Rule, string, error) {
 	secRules, secVer, err := LoadDefault()
@@ -65,9 +70,14 @@ func LoadAll() ([]Rule, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	all := make([]Rule, 0, len(secRules)+len(cfgRules))
+	codeRules, _, err := LoadCodeRules()
+	if err != nil {
+		return nil, "", err
+	}
+	all := make([]Rule, 0, len(secRules)+len(cfgRules)+len(codeRules))
 	all = append(all, secRules...)
 	all = append(all, cfgRules...)
+	all = append(all, codeRules...)
 	return all, secVer, nil
 }
 

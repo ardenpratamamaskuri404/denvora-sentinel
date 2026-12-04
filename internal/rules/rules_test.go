@@ -54,12 +54,19 @@ func TestLoadDefaultCompilesAllMVPRules(t *testing.T) {
 	if len(cfgRules) < 8 {
 		t.Fatalf("expected at least 8 config audit rules, got %d", len(cfgRules))
 	}
+	codeRules, _, err := LoadCodeRules()
+	if err != nil {
+		t.Fatalf("LoadCodeRules failed: %v", err)
+	}
+	if len(codeRules) < 12 {
+		t.Fatalf("expected at least 12 code rules, got %d", len(codeRules))
+	}
 	all, _, err := LoadAll()
 	if err != nil {
 		t.Fatalf("LoadAll failed: %v", err)
 	}
-	if len(all) != len(list)+len(cfgRules) {
-		t.Fatalf("expected LoadAll count %d, got %d", len(list)+len(cfgRules), len(all))
+	if len(all) != len(list)+len(cfgRules)+len(codeRules) {
+		t.Fatalf("expected LoadAll count %d, got %d", len(list)+len(cfgRules)+len(codeRules), len(all))
 	}
 }
 
