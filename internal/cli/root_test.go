@@ -156,6 +156,7 @@ func TestScanCleanAndSampleSecretsEndToEnd(t *testing.T) {
 		t.Fatalf("expected exit code %d when threshold met, got %d (err=%v)", ExitThreshold, got, err)
 	}
 
+	// #nosec G304 -- reading test report output written to t.TempDir().
 	raw, readErr := os.ReadFile(reportFile)
 	if readErr != nil {
 		t.Fatalf("expected report file written: %v", readErr)
