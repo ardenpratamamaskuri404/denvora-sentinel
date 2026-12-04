@@ -156,11 +156,20 @@ Implemented in `v0.3` (`rules/config.yaml`, `internal/scanner/configaudit`):
 
 ## 9. Code Security Analyzer policy
 
-When implemented:
+When implemented (`v0.6` / `v1.5`):
 - Use documented rules and test fixtures.
 - Describe matches as potential risky patterns unless confirmed by stronger analysis.
 - Avoid claims that simple pattern matching proves exploitability.
 - Include language and framework scope for each rule.
+
+## 10. Domain & URL Safety Inspector policy (`v0.5`)
+
+When implemented:
+- Perform strictly passive, non-intrusive checks (`lexical`, `dns`, `rdap`, `tls`, `http-headers`, `tech-fingerprint`).
+- Never execute remote JavaScript, download binary payloads, brute-force endpoints, or submit forms/exploits.
+- Enforce SSRF protections blocking redirects or resolutions to loopback, private RFC1918, or cloud-metadata (`169.254.169.254`) IP addresses by default.
+- Present an honest multi-engine breakdown and risk verdict (`SAFE`, `CAUTION`, `RISKY`) while stating that passive inspection cannot guarantee absolute site safety.
+- Support `--offline` mode for zero-network lexical/homograph/typosquatting analysis.
 
 ## 10. False-positive management
 

@@ -70,14 +70,33 @@ Proposed flags:
 - `--no-history`
 
 ### `dvs deps <path>`
-Inspect supported manifests and lockfiles for dependency advisories. Network access to retrieve advisory data must be explicit and documented.
+Inspect supported manifests and lockfiles for dependency advisories (`v0.4`). Network access to retrieve advisory data must be explicit and documented.
 
 Proposed flags:
 - `--offline`
-- `--format <text|json|sarif>` (default `text`)
+- `--format <text|json|sarif>`
 - `--output <path>`
 - `--fail-on <critical|high|medium|low|info>`
 - `--no-history`
+
+### `dvs domain <domain>` & `dvs url <url>`
+Inspect a domain or URL across multi-engine safety & passive technology checks (`v0.5`) to assess whether it is safe to open (`SAFE` / `CAUTION` / `RISKY`) and identify underlying server/CDN/framework signals.
+
+Proposed flags:
+- `--offline` (run local lexical, IDN homograph, and typosquatting heuristics with zero network access)
+- `--engines <list>` (select specific engines: `lexical,dns,rdap,tls,http,tech`)
+- `--timeout <duration>` (per-engine network timeout, e.g. `10s`)
+- `--format <text|json|sarif>`
+- `--output <path>`
+- `--fail-on <critical|high|medium|low|info>`
+- `--no-history`
+
+Example:
+
+```bash
+dvs domain example.com --format text
+dvs url https://example.com/login --offline
+```
 
 ### `dvs audit-config <path>`
 Inspect supported local application configuration files (`.env`, Docker/Compose, YAML, JSON) and report selected risky settings. *(Renamed from `dvs config` to avoid collision with global `--config <path>`.)*

@@ -8,7 +8,7 @@
 
 ## 1. Overview
 
-Denvora Sentinel is a cross-platform command-line security toolkit for developers and security learners. It inspects local software projects and presents actionable, explainable findings without requiring a web dashboard.
+Denvora Sentinel is a cross-platform command-line cybersecurity toolkit for developers, security learners, and defenders. It inspects local software projects and assesses domain/URL safety through transparent, multi-engine checks—presenting actionable, explainable findings without requiring a hosted web dashboard.
 
 It provides two interfaces over one application core:
 1. Direct CLI commands for quick checks and scripting.
@@ -32,13 +32,13 @@ Sentinel aims to make selected defensive checks approachable while preserving te
 
 ## 4. Non-goals
 
-The initial product will not:
-- Perform unauthorized remote scanning or exploitation.
+The product will not:
+- Perform unauthorized active exploitation, brute-forcing, credential stuffing, or intrusive vulnerability fuzzing against third-party systems.
 - Attempt to log in using discovered credentials.
 - Hide activity, evade detection, or establish persistence.
 - Automatically modify source files or rotate credentials.
-- Claim that a clean scan proves a project is secure.
-- Replace a professional security assessment or mature SAST/SCA products.
+- Claim that a clean scan proves a project or domain is 100% secure.
+- Replace a full manual penetration test or enterprise SIEM/SOC platform.
 
 ## 5. Target users
 
@@ -106,6 +106,15 @@ The initial product will not:
 - Allow history to be disabled.
 - Never store raw credential values.
 - Provide a clear-history operation.
+
+### FR-08: Domain & URL safety multi-engine inspector (`v0.5`)
+- Accept a domain (`dvs domain <domain>`) or URL (`dvs url <url>`).
+- Evaluate safety using transparent independent engines: lexical/homograph phishing heuristics (`--offline` capable), DNS/SPF/DMARC lookup, RDAP domain age, TLS/SSL certificate inspection, and safe passive HTTP header/redirect & technology fingerprinting.
+- Produce a clear risk verdict (`SAFE`, `CAUTION`, `RISKY`) alongside per-engine findings and detected technology/infrastructure stack clues.
+- Enforce strict timeouts, SSRF private-IP redirect blocking, and zero browser JavaScript execution or payload downloads.
+
+### FR-09: Long-term cybersecurity expansion (`v1.5`–`v3.0`)
+- Expand modularly post-`v1.0` into AST-based SAST & SBOM (`v1.5`), IaC/Container/authorized Cloud CSPM (`v2.0`), Blue-Team host hardening, YARA & log forensics (`v2.5`), and an open plugin SDK with compliance mapping (`v3.0`).
 
 ## 8. Non-functional requirements
 
