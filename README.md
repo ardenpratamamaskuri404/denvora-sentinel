@@ -9,7 +9,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg?style=flat-square" alt="License: Apache-2.0" /></a>
     <img src="https://img.shields.io/badge/Language-Go%201.26+-00ADD8.svg?style=flat-square&logo=go&logoColor=white" alt="Go 1.26+" />
     <img src="https://img.shields.io/badge/Interface-CLI%20%2B%20Bubble%20Tea%20TUI-111827.svg?style=flat-square" alt="CLI and TUI" />
-    <img src="https://img.shields.io/badge/Release-v1.5.0-brightgreen.svg?style=flat-square" alt="Release: v1.5.0" />
+    <img src="https://img.shields.io/badge/Release-v1.5.1-brightgreen.svg?style=flat-square" alt="Release: v1.5.1" />
   </p>
 </div>
 
@@ -17,7 +17,7 @@
 
 **Denvora Sentinel** (`dvs`) is an open-source, cross-platform cybersecurity toolkit designed to inspect local software repositories, detect exposed secrets, audit configurations and dependencies, perform Go AST SAST analysis, export CycloneDX/SPDX SBOMs, and evaluate domain/URL safety with Threat-Intel enrichment — directly from your terminal.
 
-> **Project Status:** **`v1.5.0` AppSec, SBOM & Threat-Intel Release** (`Phase 0` through `v1.5` complete — cross-platform CLI & Bubble Tea TUI with `dvs check`, `dvs sbom`, Go AST SAST, and verified self-update via `dvs update`). Long-term expansions (`v2.0`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Project Status:** **`v1.5.1` AppSec, SBOM & Threat-Intel Release** (`Phase 0` through `v1.5` complete — cross-platform CLI & Bubble Tea TUI with `dvs check`, `dvs sbom`, Go AST SAST, and verified self-update via `dvs update`). Long-term expansions (`v2.0`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
@@ -68,7 +68,7 @@ Download the archive for your OS/architecture from [GitHub Releases](https://git
 ```bash
 # Linux / macOS checksum verification & install
 sha256sum -c SHA256SUMS --ignore-missing
-tar -xzf denvora-sentinel_1.5.0_linux_amd64.tar.gz
+tar -xzf denvora-sentinel_1.5.1_linux_amd64.tar.gz
 sudo mv dvs /usr/local/bin/dvs
 dvs version
 ```
@@ -76,8 +76,8 @@ dvs version
 On Windows PowerShell:
 
 ```powershell
-Get-FileHash .\denvora-sentinel_1.5.0_windows_amd64.zip -Algorithm SHA256
-Expand-Archive .\denvora-sentinel_1.5.0_windows_amd64.zip -DestinationPath D:\dvs
+Get-FileHash .\denvora-sentinel_1.5.1_windows_amd64.zip -Algorithm SHA256
+Expand-Archive .\denvora-sentinel_1.5.1_windows_amd64.zip -DestinationPath D:\dvs
 dvs.exe version
 ```
 
@@ -91,14 +91,14 @@ dvs update           # Download, verify SHA256SUMS, and replace dvs binary atomi
 ### Option 2: Install via Go Toolchain (`Go 1.26+`, no CGO required)
 
 ```bash
-go install github.com/ardenpratamamaskuri404/denvora-sentinel/cmd/dvs@v1.5.0
+go install github.com/ardenpratamamaskuri404/denvora-sentinel/cmd/dvs@v1.5.1
 dvs version
 ```
 
 ### Option 3: Container Image (`ghcr.io` GitHub Packages)
 
 ```bash
-docker run --rm -v "$(pwd):/workspace:ro" ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.0 scan /workspace --no-history
+docker run --rm -v "$(pwd):/workspace:ro" ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.1 scan /workspace --no-history
 ```
 
 ### Option 4: Build From Source

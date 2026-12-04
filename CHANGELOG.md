@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Future `v2.0`–`v3.0` cybersecurity suite expansions (IaC/CSPM, host hardening/YARA, plugin SDK — see [docs/ROADMAP.md](docs/ROADMAP.md)).
 
+## [1.5.1] - 2026-12-04
+
+### Fixed
+- **TUI Monochrome Branding & Responsive Viewport Layout ([internal/tui](internal/tui)):** Aligned all TUI header artwork, tab highlights, selection rows, and input prompt borders to Denvora Sentinel's obsidian-platinum/metallic-silver identity (removing orange/gold accents) with the `D` shield emblem, `DENVORA SENTINEL` wordmark, and crisp `Inspect. Understand. Secure.` slogan. Fixed column border widths so all Dashboard panels align flush edge-to-edge and added height-aware adaptive rendering so smaller terminal windows (`84x24`, `56x18`) remain readable without vertical clipping.
+
 ## [1.5.0] - 2026-12-04
 
 ### Added
