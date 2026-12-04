@@ -9,7 +9,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg?style=flat-square" alt="License: Apache-2.0" /></a>
     <img src="https://img.shields.io/badge/Language-Go%201.26+-00ADD8.svg?style=flat-square&logo=go&logoColor=white" alt="Go 1.26+" />
     <img src="https://img.shields.io/badge/Interface-CLI%20%2B%20Bubble%20Tea%20TUI-111827.svg?style=flat-square" alt="CLI and TUI" />
-    <img src="https://img.shields.io/badge/Release-v1.5.2-brightgreen.svg?style=flat-square" alt="Release: v1.5.2" />
+    <img src="https://img.shields.io/badge/Release-v1.5.3-brightgreen.svg?style=flat-square" alt="Release: v1.5.3" />
   </p>
 </div>
 
@@ -17,7 +17,7 @@
 
 **Denvora Sentinel** (`dvs`) is an open-source, cross-platform cybersecurity toolkit designed to inspect local software repositories, detect exposed secrets, audit configurations and dependencies, perform Go AST SAST analysis, export CycloneDX/SPDX SBOMs, and evaluate domain/URL safety with Threat-Intel enrichment — directly from your terminal.
 
-> **Project Status:** **`v1.5.2` Hardened Supply-Chain & AppSec Release** (`Phase 0` through `v1.5.2` complete — SLSA build provenance attestations, deterministic release builds, monochrome TUI, `dvs check`, `dvs sbom`, Go AST SAST, and hardened `dvs update`). Long-term expansions (`v2.0`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Project Status:** **`v1.5.3` Hardened Supply-Chain, Full-Screen TUI & Deep Threat-Intel Release** (`Phase 0` through `v1.5.3` complete — SLSA build provenance attestations, deterministic builds, full-viewport monochrome TUI, keyless Cloudflare DoH Threat-Intel + HTTP payload malware checks, Go AST SAST, SBOMs, and `dvs update`). Long-term expansions (`v2.0`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
@@ -67,9 +67,9 @@ Download the archive for your OS/architecture from [GitHub Releases](https://git
 
 ```bash
 # Linux / macOS provenance & checksum verification & install
-gh attestation verify denvora-sentinel_1.5.2_linux_amd64.tar.gz --owner ardenpratamamaskuri404
+gh attestation verify denvora-sentinel_1.5.3_linux_amd64.tar.gz --owner ardenpratamamaskuri404
 sha256sum -c SHA256SUMS --ignore-missing
-tar -xzf denvora-sentinel_1.5.2_linux_amd64.tar.gz
+tar -xzf denvora-sentinel_1.5.3_linux_amd64.tar.gz
 sudo mv dvs /usr/local/bin/dvs
 dvs version
 ```
@@ -77,9 +77,9 @@ dvs version
 On Windows PowerShell:
 
 ```powershell
-gh attestation verify .\denvora-sentinel_1.5.2_windows_amd64.zip --owner ardenpratamamaskuri404
-Get-FileHash .\denvora-sentinel_1.5.2_windows_amd64.zip -Algorithm SHA256
-Expand-Archive .\denvora-sentinel_1.5.2_windows_amd64.zip -DestinationPath D:\dvs
+gh attestation verify .\denvora-sentinel_1.5.3_windows_amd64.zip --owner ardenpratamamaskuri404
+Get-FileHash .\denvora-sentinel_1.5.3_windows_amd64.zip -Algorithm SHA256
+Expand-Archive .\denvora-sentinel_1.5.3_windows_amd64.zip -DestinationPath D:\dvs
 dvs.exe version
 ```
 
@@ -93,15 +93,15 @@ dvs update           # Verify HTTPS GitHub origin + SHA256SUMS and replace dvs b
 ### Option 2: Install via Go Toolchain (`Go 1.26+`, no CGO required)
 
 ```bash
-go install github.com/ardenpratamamaskuri404/denvora-sentinel/cmd/dvs@v1.5.2
+go install github.com/ardenpratamamaskuri404/denvora-sentinel/cmd/dvs@v1.5.3
 dvs version
 ```
 
 ### Option 3: Container Image (`ghcr.io` GitHub Packages)
 
 ```bash
-gh attestation verify oci://ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.2 --owner ardenpratamamaskuri404
-docker run --rm --network=none --read-only --cap-drop=ALL -v "$(pwd):/workspace:ro" ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.2 scan /workspace --no-history --offline
+gh attestation verify oci://ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.3 --owner ardenpratamamaskuri404
+docker run --rm --network=none --read-only --cap-drop=ALL -v "$(pwd):/workspace:ro" ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.3 scan /workspace --no-history --offline
 ```
 
 ### Option 4: Build From Source
