@@ -18,6 +18,7 @@ import (
 
 func runGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
+	// #nosec G204 -- unit test helper running fixed git commands against an isolated t.TempDir() repository.
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
