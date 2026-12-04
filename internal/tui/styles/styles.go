@@ -15,18 +15,21 @@ import (
 
 // Obsidian palette tokens aligned with docs/TUI-DESIGN.md.
 const (
-	ColorBackground = "#0B0D10"
-	ColorSurface    = "#14181F"
-	ColorElevated   = "#1D232D"
-	ColorText       = "#ECEFF4"
-	ColorMuted      = "#949CA8"
-	ColorSilver     = "#C8CDD5"
-	ColorReady      = "#65D66E"
-	ColorCritical   = "#F05B5B"
-	ColorHigh       = "#F08A4B"
-	ColorMedium     = "#E6C45A"
-	ColorLow        = "#63A9E8"
-	ColorBorder     = "#2A313D"
+	ColorBackground  = "#0B0D10"
+	ColorSurface     = "#14181F"
+	ColorElevated    = "#1D232D"
+	ColorText        = "#ECEFF4"
+	ColorMuted       = "#949CA8"
+	ColorSilver      = "#C8CDD5"
+	ColorReady       = "#65D66E"
+	ColorCritical    = "#F05B5B"
+	ColorHigh        = "#F08A4B"
+	ColorMedium      = "#E6C45A"
+	ColorLow         = "#63A9E8"
+	ColorBorder      = "#2A313D"
+	ColorAccentGold  = "#F59E0B"
+	ColorAccentWarm  = "#FB923C"
+	ColorDeepSurface = "#0F131A"
 )
 
 // Theme holds all Lipgloss styles with NO_COLOR support.
@@ -34,11 +37,15 @@ type Theme struct {
 	NoColor     bool
 	Header      lipgloss.Style
 	Brand       lipgloss.Style
+	LogoTop     lipgloss.Style
+	LogoMid     lipgloss.Style
+	LogoBot     lipgloss.Style
 	Ready       lipgloss.Style
 	NavActive   lipgloss.Style
 	NavInactive lipgloss.Style
 	Panel       lipgloss.Style
 	PanelTitle  lipgloss.Style
+	PromptBox   lipgloss.Style
 	Banner      lipgloss.Style
 	Muted       lipgloss.Style
 	Text        lipgloss.Style
@@ -61,11 +68,15 @@ func NewTheme(noColor bool) Theme {
 			NoColor:     true,
 			Header:      plain,
 			Brand:       bold,
+			LogoTop:     bold,
+			LogoMid:     bold,
+			LogoBot:     plain,
 			Ready:       plain,
-			NavActive:   bold,
-			NavInactive: plain,
+			NavActive:   lipgloss.NewStyle().Border(lipgloss.ASCIIBorder()).Padding(0, 1),
+			NavInactive: lipgloss.NewStyle().Border(lipgloss.ASCIIBorder()).Padding(0, 1),
 			Panel:       lipgloss.NewStyle().Border(lipgloss.ASCIIBorder()).Padding(0, 1),
 			PanelTitle:  bold,
+			PromptBox:   lipgloss.NewStyle().Border(lipgloss.ASCIIBorder()).Padding(0, 1),
 			Banner:      plain,
 			Muted:       plain,
 			Text:        plain,
@@ -82,19 +93,23 @@ func NewTheme(noColor bool) Theme {
 
 	return Theme{
 		NoColor:     false,
-		Header:      lipgloss.NewStyle().Background(lipgloss.Color(ColorSurface)).Foreground(lipgloss.Color(ColorText)).Padding(0, 1),
-		Brand:       lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorSilver)),
+		Header:      lipgloss.NewStyle().Background(lipgloss.Color(ColorDeepSurface)).Foreground(lipgloss.Color(ColorText)).Padding(0, 1),
+		Brand:       lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorAccentGold)),
+		LogoTop:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorMedium)),
+		LogoMid:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorAccentGold)),
+		LogoBot:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorAccentWarm)),
 		Ready:       lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorReady)),
-		NavActive:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorBackground)).Background(lipgloss.Color(ColorSilver)).Padding(0, 1),
-		NavInactive: lipgloss.NewStyle().Foreground(lipgloss.Color(ColorMuted)).Padding(0, 1),
+		NavActive:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorText)).Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorAccentGold)).Background(lipgloss.Color(ColorElevated)).Padding(0, 1),
+		NavInactive: lipgloss.NewStyle().Foreground(lipgloss.Color(ColorMuted)).Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorBorder)).Padding(0, 1),
 		Panel:       lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorBorder)).Background(lipgloss.Color(ColorSurface)).Foreground(lipgloss.Color(ColorText)).Padding(0, 1),
 		PanelTitle:  lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorSilver)),
+		PromptBox:   lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorAccentGold)).Background(lipgloss.Color(ColorDeepSurface)).Foreground(lipgloss.Color(ColorText)).Padding(0, 1),
 		Banner:      lipgloss.NewStyle().Foreground(lipgloss.Color(ColorMedium)).Background(lipgloss.Color(ColorElevated)).Padding(0, 1),
 		Muted:       lipgloss.NewStyle().Foreground(lipgloss.Color(ColorMuted)),
 		Text:        lipgloss.NewStyle().Foreground(lipgloss.Color(ColorText)),
-		SelectedRow: lipgloss.NewStyle().Bold(true).Background(lipgloss.Color(ColorElevated)).Foreground(lipgloss.Color(ColorText)),
-		Footer:      lipgloss.NewStyle().Foreground(lipgloss.Color(ColorMuted)).Background(lipgloss.Color(ColorSurface)).Padding(0, 1),
-		Modal:       lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorSilver)).Background(lipgloss.Color(ColorElevated)).Foreground(lipgloss.Color(ColorText)).Padding(1, 2),
+		SelectedRow: lipgloss.NewStyle().Bold(true).Background(lipgloss.Color(ColorElevated)).Foreground(lipgloss.Color(ColorAccentGold)),
+		Footer:      lipgloss.NewStyle().Foreground(lipgloss.Color(ColorMuted)).Background(lipgloss.Color(ColorDeepSurface)).Padding(0, 1),
+		Modal:       lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorAccentGold)).Background(lipgloss.Color(ColorElevated)).Foreground(lipgloss.Color(ColorText)).Padding(1, 2),
 		SevCritical: lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorCritical)),
 		SevHigh:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorHigh)),
 		SevMedium:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorMedium)),
