@@ -1,0 +1,113 @@
+version: "2026.12.0"
+rules:
+  - id: CFG-DOCKER-001
+    title: Container Configured to Run as Root
+    module: audit-config
+    severity: high
+    confidence: high
+    description: Detects explicit USER root directives in Dockerfiles without a non-root user switch, increasing container breakout impact.
+    remediation: Add a dedicated non-root user and group and switch to it via USER before ENTRYPOINT or CMD.
+    pattern: '(?i)^\s*USER\s+(?:root|0(?::0)?)\s*(?:#.*)?$'
+    redaction_mode: full
+    file_types: ["Dockerfile", "*.Dockerfile", "Containerfile"]
+    references:
+      - https://docs.docker.com/build/building/best-practices/#user
+    enabled_by_default: true
+
+  - id: CFG-DOCKER-002
+    title: Unpinned Latest Base Image Tag
+    module: audit-config
+    severity: medium
+    confidence: medium
+    description: Detects Dockerfile FROM instructions using the mutable :latest tag, reducing build reproducibility and supply-chain auditability.
+    remediation: Pin the base image to an explicit version tag or immutable SHA-256 digest.
+    pattern: '(?i)^\s*FROM\s+(?:--platform=[^\s]+\s+)?([^\s:]+:latest)(?:\s+AS\s+[^\s]+)?\s*(?:#.*)?$'
+    redaction_mode: full
+    file_types: ["Dockerfile", "*.Dockerfile", "Containerfile"]
+    references:
+      - https://docs.docker.com/build/building/best-practices/#from
+    enabled_by_default: true
+
+  - id: CFG-COMPOSE-001
+    title: Privileged Container Enabled
+    module: audit-config
+    severity: critical
+    confidence: high
+    description: "Detects privileged: true in Docker Compose service definitions, granting near-host kernel and device access."
+    remediation: "Remove privileged: true and grant only minimal required Linux capabilities via cap_add if necessary."
+    pattern: '(?i)^\s*privileged\s*:\s*true\b'
+    redaction_mode: full
+    file_types: ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"]
+    references:
+      - https://docs.docker.com/reference/compose-file/services/#privileged
+    enabled_by_default: true
+
+  - id: CFG-COMPOSE-002
+    title: Docker Daemon Socket Mounted in Container
+    module: audit-config
+    severity: high
+    confidence: high
+    description: Detects mounting /var/run/docker.sock into a container, which effectively grants host-level root control over the Docker daemon.
+    remediation: Avoid mounting the Docker socket into application containers; use rootless or scoped proxy APIs if container orchestration is required.
+    pattern: '(/var/run/docker\.sock)'
+    redaction_mode: full
+    file_types: ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"]
+    references:
+      - https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html
+    enabled_by_default: true
+
+  - id: CFG-COMPOSE-003
+    title: Host Network Mode Enabled
+    module: audit-config
+    severity: medium
+    confidence: medium
+    description: "Detects network_mode: host in Docker Compose definitions, bypassing container network namespace isolation."
+    remediation: Use explicit bridge networks and publish only required container ports.
+    pattern: '(?i)^\s*network_mode\s*:\s*["'']?host["'']?\b'
+    redaction_mode: full
+    file_types: ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"]
+    references:
+      - https://docs.docker.com/reference/compose-file/services/#network_mode
+    enabled_by_default: true
+
+  - id: CFG-APP-001
+    title: TLS Certificate Verification Disabled
+    module: audit-config
+    severity: high
+    confidence: high
+    description: Detects configuration settings that disable TLS certificate verification, exposing connections to man-in-the-middle attacks.
+    remediation: Enable strict TLS certificate verification and configure trusted CA certificates instead of bypassing validation.
+    pattern: '(?i)(?:insecure_skip_verify\s*[:=]\s*true|(?:tls_verify|ssl_verify|verify_ssl|reject_unauthorized)\s*[:=]\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["'']?0["'']?)'
+    redaction_mode: full
+    file_types: [".env", ".env.*", "*.yml", "*.yaml", "*.json", "*.toml", "*.conf", "*.ini"]
+    references:
+      - https://cwe.mitre.org/data/definitions/295.html
+    enabled_by_default: true
+
+  - id: CFG-APP-002
+    title: Permissive Wildcard CORS Origin Configured
+    module: audit-config
+    severity: medium
+    confidence: medium
+    description: Detects wildcard (*) CORS origin allowances in configuration files, which may allow untrusted origins to query endpoints depending on credential settings.
+    remediation: Restrict allowed origins to an explicit allowlist of trusted domains rather than *.
+    pattern: '(?i)(?:allow(?:ed)?_origins\s*:\s*\[\s*["'']\*["'']\s*\]|CORS_ALLOW_ALL_ORIGINS\s*=\s*true|CORS_ORIGIN\s*=\s*["'']?\*["'']?)'
+    redaction_mode: full
+    file_types: [".env", ".env.*", "*.yml", "*.yaml", "*.json", "*.toml"]
+    references:
+      - https://cwe.mitre.org/data/definitions/942.html
+    enabled_by_default: true
+
+  - id: CFG-APP-003
+    title: Debug Mode Enabled in Production-Named Configuration
+    module: audit-config
+    severity: medium
+    confidence: low
+    description: Detects debug=true or DEBUG=true in files whose path references production, which can expose stack traces or verbose internals.
+    remediation: Disable debug mode in production configuration files and verify environment-specific overrides.
+    pattern: '(?i)(?:^\s*DEBUG\s*=\s*["'']?(?:true|1|yes)["'']?|\bdebug\s*:\s*true\b)'
+    redaction_mode: full
+    file_types: [".env", ".env.*", "*.yml", "*.yaml", "*.json", "*.toml"]
+    references:
+      - https://cwe.mitre.org/data/definitions/489.html
+    enabled_by_default: true

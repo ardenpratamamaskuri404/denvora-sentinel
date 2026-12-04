@@ -11,3 +11,8 @@ import _ "embed"
 //
 //go:embed secrets.yaml
 var SecretsYAML []byte
+
+// ConfigYAML holds the embedded Configuration Auditor rules catalog.
+//
+//go:embed config.yaml
+var ConfigYAML []byte

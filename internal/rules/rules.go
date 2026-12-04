@@ -50,6 +50,27 @@ func LoadDefault() ([]Rule, string, error) {
 	return ParseYAML(rulesassets.SecretsYAML)
 }
 
+// LoadConfigAudit parses and compiles Sentinel's embedded Configuration Auditor catalog.
+func LoadConfigAudit() ([]Rule, string, error) {
+	return ParseYAML(rulesassets.ConfigYAML)
+}
+
+// LoadAll parses and compiles all built-in Sentinel rule catalogs.
+func LoadAll() ([]Rule, string, error) {
+	secRules, secVer, err := LoadDefault()
+	if err != nil {
+		return nil, "", err
+	}
+	cfgRules, _, err := LoadConfigAudit()
+	if err != nil {
+		return nil, "", err
+	}
+	all := make([]Rule, 0, len(secRules)+len(cfgRules))
+	all = append(all, secRules...)
+	all = append(all, cfgRules...)
+	return all, secVer, nil
+}
+
 // ParseYAML parses, validates, and compiles YAML rules using Go's linear-time RE2 engine.
 func ParseYAML(data []byte) ([]Rule, string, error) {
 	var cat ruleCatalogYAML
