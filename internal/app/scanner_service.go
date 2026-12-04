@@ -8,12 +8,15 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/config"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/rules"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/configaudit"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/engine"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/secrets"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/version"
 )
@@ -21,16 +24,17 @@ import (
 // LocalService is the v0.2+ application core executing local scanners
 // without printing directly or mutating scanned files.
 type LocalService struct {
-	target  string
-	cfg     config.Result
-	scanner *secrets.Scanner
+	target        string
+	cfg           config.Result
+	scanner       *secrets.Scanner
+	configScanner *configaudit.Scanner
 
 	mu          sync.Mutex
 	recentScans []findings.Scan
 	lastReport  *findings.Report
 }
 
-// NewLocalService initializes a LocalService backed by the embedded Secret Scanner.
+// NewLocalService initializes a LocalService backed by all implemented local scanners.
 func NewLocalService(target string, cfg config.Result) (*LocalService, error) {
 	if target == "" {
 		target = "."
@@ -39,14 +43,19 @@ func NewLocalService(target string, cfg config.Result) (*LocalService, error) {
 	if err != nil {
 		return nil, fmt.Errorf("initialize secret scanner: %w", err)
 	}
+	ca, err := configaudit.NewScanner()
+	if err != nil {
+		return nil, fmt.Errorf("initialize configuration auditor: %w", err)
+	}
 	return &LocalService{
-		target:  target,
-		cfg:     cfg,
-		scanner: sc,
+		target:        target,
+		cfg:           cfg,
+		scanner:       sc,
+		configScanner: ca,
 	}, nil
 }
 
-// Modules returns the current capability catalog, marking Secret Scanner implemented.
+// Modules returns the current capability catalog and active implementation state.
 func (s *LocalService) Modules() []ModuleDescriptor {
 	return []ModuleDescriptor{
 		{
@@ -61,7 +70,7 @@ func (s *LocalService) Modules() []ModuleDescriptor {
 			ID:              "audit-config",
 			Name:            "Configuration Auditor",
 			TargetVersion:   "v0.3",
-			Status:          ModulePlanned,
+			Status:          ModuleImplemented,
 			Description:     "Inspect Dockerfiles, Compose stacks, and application configs for risky defaults.",
 			SupportedInputs: []string{"Dockerfile", "compose.yaml", ".env", "YAML/JSON"},
 		},
@@ -86,15 +95,20 @@ func (s *LocalService) Modules() []ModuleDescriptor {
 			Name:            "Reporting & History",
 			TargetVersion:   "v0.6 / v0.7",
 			Status:          ModulePlanned,
-			Description:     "Sanitized pure-Go SQLite history and HTML/SARIF report exports (JSON v1 active in v0.2).",
+			Description:     "Sanitized pure-Go SQLite history and HTML/SARIF report exports (JSON v1 active in v0.2+).",
 			SupportedInputs: []string{"Completed scans"},
 		},
 	}
 }
 
-// Rules returns the loaded RE2 rules and rule-set version for CLI listing.
+// Rules returns all loaded RE2 rules and rule-set version for CLI listing.
 func (s *LocalService) Rules() ([]rules.Rule, string) {
-	return s.scanner.Rules(), s.scanner.RuleSetVersion()
+	sec := s.scanner.Rules()
+	cfg := s.configScanner.Rules()
+	all := make([]rules.Rule, 0, len(sec)+len(cfg))
+	all = append(all, sec...)
+	all = append(all, cfg...)
+	return all, s.scanner.RuleSetVersion()
 }
 
 // Snapshot returns live session scan state (no fabricated findings).
@@ -115,45 +129,107 @@ func (s *LocalService) Snapshot(_ context.Context) (DashboardSnapshot, error) {
 		snap.Notice = fmt.Sprintf("Last scan %s completed (%d findings across %d files).",
 			s.lastReport.Scan.ID, s.lastReport.Summary.TotalFindings, s.lastReport.Summary.FilesScanned)
 	} else {
-		snap.Notice = "Ready — press r to run local Secret Scanner (no fabricated findings)."
+		snap.Notice = "Ready — press r to run local security scanners (no fabricated findings)."
 	}
 	return snap, nil
 }
 
-// StartScan executes local inspection for enabled modules and returns a sanitized Report.
+// StartScan executes local inspection for requested enabled modules and returns a sanitized Report.
 func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings.Report, error) {
 	target := req.Target
 	if target == "" {
 		target = s.target
 	}
 
-	started := time.Now().UTC()
-	res, err := s.scanner.Scan(ctx, secrets.ScanOptions{
-		Target:      target,
-		Config:      s.cfg.Config,
-		Excludes:    req.Exclude,
-		ShowContext: req.ShowContext,
-	})
-	if err != nil {
-		return findings.Report{}, err
+	selected := req.Modules
+	if len(selected) == 0 {
+		selected = []string{"secrets", "audit-config"}
 	}
+
+	runSecrets := slices.Contains(selected, "secrets")
+	runConfig := slices.Contains(selected, "audit-config")
+	if !runSecrets && !runConfig {
+		return findings.Report{}, fmt.Errorf("no implemented modules selected: %w", ErrNotImplemented)
+	}
+
+	started := time.Now().UTC()
+	var (
+		resolvedTarget string
+		activeModules  []string
+		filesScanned   int
+		filesSkipped   int
+		allFindings    = []findings.Finding{}
+		allDiags       = []findings.Diagnostic{}
+		seenIDs        = make(map[string]struct{})
+	)
+
+	if runSecrets {
+		res, err := s.scanner.Scan(ctx, secrets.ScanOptions{
+			Target:      target,
+			Config:      s.cfg.Config,
+			Excludes:    req.Exclude,
+			ShowContext: req.ShowContext,
+		})
+		if err != nil {
+			return findings.Report{}, err
+		}
+		resolvedTarget = res.Target
+		activeModules = append(activeModules, "secrets")
+		filesScanned = res.FilesScanned
+		filesSkipped = res.FilesSkipped
+		allDiags = append(allDiags, res.Diagnostics...)
+		for _, f := range res.Findings {
+			if _, dup := seenIDs[f.ID]; !dup {
+				seenIDs[f.ID] = struct{}{}
+				allFindings = append(allFindings, f)
+			}
+		}
+	}
+
+	if runConfig {
+		res, err := s.configScanner.Scan(ctx, configaudit.ScanOptions{
+			Target:   target,
+			Config:   s.cfg.Config,
+			Excludes: req.Exclude,
+		})
+		if err != nil {
+			return findings.Report{}, err
+		}
+		if resolvedTarget == "" {
+			resolvedTarget = res.Target
+			filesScanned = res.FilesScanned
+			filesSkipped = res.FilesSkipped
+			allDiags = append(allDiags, res.Diagnostics...)
+		} else if res.FilesScanned > filesScanned {
+			filesScanned = res.FilesScanned
+		}
+		activeModules = append(activeModules, "audit-config")
+		for _, f := range res.Findings {
+			if _, dup := seenIDs[f.ID]; !dup {
+				seenIDs[f.ID] = struct{}{}
+				allFindings = append(allFindings, f)
+			}
+		}
+	}
+
+	engine.SortFindings(allFindings)
 	finished := time.Now().UTC()
 
 	verInfo := version.Current()
-	summary := findings.Summarize(res.FilesScanned, res.FilesSkipped, res.Findings)
+	summary := findings.Summarize(filesScanned, filesSkipped, allFindings)
 	scanID := newScanID()
 
 	scanMeta := findings.Scan{
 		ID:             scanID,
-		Target:         res.Target,
+		Target:         resolvedTarget,
 		StartedAt:      started,
 		FinishedAt:     &finished,
 		DurationMs:     finished.Sub(started).Milliseconds(),
 		Status:         findings.StatusCompleted,
-		RuleSetVersion: res.RuleSetVersion,
-		Modules:        []string{"secrets"},
+		RuleSetVersion: s.scanner.RuleSetVersion(),
+		Modules:        activeModules,
 		Offline:        true,
-		FindingCount:   len(res.Findings),
+		FindingCount:   len(allFindings),
 	}
 
 	rep := findings.Report{
@@ -162,12 +238,12 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 			Name:           "denvora-sentinel",
 			Command:        "dvs",
 			Version:        verInfo.Version,
-			RuleSetVersion: res.RuleSetVersion,
+			RuleSetVersion: s.scanner.RuleSetVersion(),
 		},
 		Scan:        scanMeta,
 		Summary:     summary,
-		Findings:    res.Findings,
-		Diagnostics: res.Diagnostics,
+		Findings:    allFindings,
+		Diagnostics: allDiags,
 	}
 
 	s.mu.Lock()

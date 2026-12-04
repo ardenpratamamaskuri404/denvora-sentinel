@@ -35,7 +35,7 @@ func TestWalkEnforcesExclusionsBinarySizeAndSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Excluded vendor directory
-	if err := os.MkdirAll(filepath.Join(tmp, "node_modules", "pkg"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(tmp, "node_modules", "pkg"), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(tmp, "node_modules", "pkg", "index.js"), []byte("const x = 1;"), 0o600); err != nil {
@@ -48,7 +48,7 @@ func TestWalkEnforcesExclusionsBinarySizeAndSymlinks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tmp, "bundle.min.js"), []byte("minified"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(tmp, "ignored_dir"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(tmp, "ignored_dir"), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(tmp, "ignored_dir", "secret.txt"), []byte("ignored"), 0o600); err != nil {

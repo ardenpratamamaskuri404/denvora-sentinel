@@ -46,6 +46,21 @@ func TestLoadDefaultCompilesAllMVPRules(t *testing.T) {
 	if byID["SEC-KEY-001"].Regex.MatchString("-----BEGIN CERTIFICATE-----") {
 		t.Fatal("SEC-KEY-001 must not match public certificates")
 	}
+
+	cfgRules, _, err := LoadConfigAudit()
+	if err != nil {
+		t.Fatalf("LoadConfigAudit failed: %v", err)
+	}
+	if len(cfgRules) < 8 {
+		t.Fatalf("expected at least 8 config audit rules, got %d", len(cfgRules))
+	}
+	all, _, err := LoadAll()
+	if err != nil {
+		t.Fatalf("LoadAll failed: %v", err)
+	}
+	if len(all) != len(list)+len(cfgRules) {
+		t.Fatalf("expected LoadAll count %d, got %d", len(list)+len(cfgRules), len(all))
+	}
 }
 
 func TestParseYAMLRejectsDuplicateOrBadRegex(t *testing.T) {

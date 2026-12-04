@@ -9,10 +9,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path"
-	"path/filepath"
-	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -23,8 +19,6 @@ import (
 )
 
 const scannerName = "secrets"
-
-var inlineIgnoreRe = regexp.MustCompile(`(?i)(?:#|//)\s*dvs:ignore\s+([A-Za-z0-9_-]+)\s+reason="([^"]+)"`)
 
 // ScanOptions configures a local Secret Scanner run.
 type ScanOptions struct {
@@ -96,21 +90,7 @@ func (s *Scanner) Scan(ctx context.Context, opts ScanOptions) (ScanResult, error
 		return ScanResult{}, err
 	}
 
-	disabled := make(map[string]struct{}, len(opts.Config.Rules.Disabled))
-	for _, id := range opts.Config.Rules.Disabled {
-		disabled[strings.ToUpper(strings.TrimSpace(id))] = struct{}{}
-	}
-
-	activeRules := make([]rules.Rule, 0, len(s.rules))
-	for _, r := range s.rules {
-		if !r.EnabledByDefault {
-			continue
-		}
-		if _, off := disabled[strings.ToUpper(r.ID)]; off {
-			continue
-		}
-		activeRules = append(activeRules, r)
-	}
+	activeRules := engine.FilterEnabledRules(s.rules, opts.Config.Rules.Disabled)
 
 	out := ScanResult{
 		Target:         walkRes.Root,
@@ -149,16 +129,7 @@ func (s *Scanner) Scan(ctx context.Context, opts ScanOptions) (ScanResult, error
 		}
 	}
 
-	sort.Slice(out.Findings, func(i, j int) bool {
-		if out.Findings[i].Path != out.Findings[j].Path {
-			return out.Findings[i].Path < out.Findings[j].Path
-		}
-		if out.Findings[i].Line != out.Findings[j].Line {
-			return out.Findings[i].Line < out.Findings[j].Line
-		}
-		return out.Findings[i].RuleID < out.Findings[j].RuleID
-	})
-
+	engine.SortFindings(out.Findings)
 	return out, nil
 }
 
@@ -185,13 +156,13 @@ func scanFile(fe engine.FileEntry, activeRules []rules.Rule, ruleAllowlist []con
 			continue
 		}
 
-		inlineSuppressedRule, inlineReason := parseInlineIgnore(line)
+		inlineSuppressedRule, inlineReason := engine.ParseInlineIgnore(line)
 
 		for _, r := range activeRules {
-			if !matchesFileType(fe.RelPath, r.FileTypes) {
+			if !engine.MatchesFileType(fe.RelPath, r.FileTypes) {
 				continue
 			}
-			if reason, ok := matchRuleAllowlist(r.ID, fe.RelPath, ruleAllowlist); ok {
+			if reason, ok := engine.MatchRuleAllowlist(r.ID, fe.RelPath, ruleAllowlist); ok {
 				diags = append(diags, findings.Diagnostic{
 					Level:     findings.DiagInfo,
 					Code:      "SUPPRESSED_FINDING",
@@ -254,47 +225,6 @@ func scanFile(fe engine.FileEntry, activeRules []rules.Rule, ruleAllowlist []con
 		return found, diags, err
 	}
 	return found, diags, nil
-}
-
-func parseInlineIgnore(line string) (ruleID, reason string) {
-	m := inlineIgnoreRe.FindStringSubmatch(line)
-	if len(m) != 3 {
-		return "", ""
-	}
-	return strings.TrimSpace(m[1]), strings.TrimSpace(m[2])
-}
-
-func matchRuleAllowlist(ruleID, relPath string, list []config.AllowlistRule) (string, bool) {
-	for _, item := range list {
-		if !strings.EqualFold(strings.TrimSpace(item.RuleID), ruleID) {
-			continue
-		}
-		pat := filepath.ToSlash(strings.TrimSpace(item.Path))
-		if pat == "" {
-			return item.Reason, true
-		}
-		if pat == relPath || strings.HasPrefix(relPath, strings.TrimSuffix(pat, "/**")+"/") {
-			return item.Reason, true
-		}
-		if ok, _ := path.Match(pat, relPath); ok {
-			return item.Reason, true
-		}
-	}
-	return "", false
-}
-
-func matchesFileType(relPath string, allowed []string) bool {
-	if len(allowed) == 0 {
-		return true
-	}
-	base := path.Base(relPath)
-	ext := path.Ext(relPath)
-	for _, ft := range allowed {
-		if ft == "*" || ft == base || ft == ext {
-			return true
-		}
-	}
-	return false
 }
 
 func shannonEntropy(s string) float64 {

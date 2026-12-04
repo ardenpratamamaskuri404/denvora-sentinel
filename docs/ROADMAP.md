@@ -46,10 +46,10 @@
 
 ## v0.3 — Configuration Auditor
 
-- [ ] Select supported configuration formats.
-- [ ] Define narrowly scoped checks.
-- [ ] Add contextual explanations and remediation.
-- [ ] Add test fixtures for each rule.
+- [x] Select supported configuration formats (`Dockerfile`, `compose.yaml`/`docker-compose.yml`, `.env`, `.yaml`/`.json`/`.toml`/`.conf`).
+- [x] Define narrowly scoped checks (`rules/config.yaml`: `CFG-DOCKER-001..002`, `CFG-COMPOSE-001..003`, `CFG-APP-001..003`).
+- [x] Add contextual explanations and remediation (`internal/scanner/configaudit`, temporary root-switch check, prod-only debug scope).
+- [x] Add test fixtures for each rule (`testdata/sample-configs/`, `testdata/clean-project/`).
 
 **Exit criteria:** all published configuration rules have tests and documented limitations.
 

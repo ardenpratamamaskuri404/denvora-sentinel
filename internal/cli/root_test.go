@@ -156,6 +156,7 @@ func TestScanCleanAndSampleSecretsEndToEnd(t *testing.T) {
 		t.Fatalf("expected exit code %d when threshold met, got %d (err=%v)", ExitThreshold, got, err)
 	}
 
+	// #nosec G304 -- reading test report output written to t.TempDir().
 	raw, readErr := os.ReadFile(reportFile)
 	if readErr != nil {
 		t.Fatalf("expected report file written: %v", readErr)
@@ -184,9 +185,28 @@ func TestScanMissingTargetAndPlannedCommands(t *testing.T) {
 		t.Fatalf("expected exit code %d for missing target, got %d (err=%v)", ExitUnavailable, got, err)
 	}
 
-	_, _, err = runTestCmd(t, RootOptions{}, "audit-config", ".")
+	_, _, err = runTestCmd(t, RootOptions{}, "deps", ".")
 	if got := ExitCode(err); got != ExitScanIncomplete {
-		t.Fatalf("expected exit code %d for planned v0.3 command, got %d", ExitScanIncomplete, got)
+		t.Fatalf("expected exit code %d for planned v0.4 command, got %d", ExitScanIncomplete, got)
+	}
+}
+
+func TestAuditConfigCommandAndRulesFilter(t *testing.T) {
+	out, _, err := runTestCmd(t, RootOptions{}, "rules", "--module", "audit-config", "--format", "json")
+	if err != nil {
+		t.Fatalf("rules --module audit-config failed: %v", err)
+	}
+	if !strings.Contains(out, "CFG-DOCKER-001") || strings.Contains(out, "SEC-AWS-001") {
+		t.Fatalf("unexpected filtered rules output:\n%s", out)
+	}
+
+	sampleCfgDir := filepath.Join("..", "..", "testdata", "sample-configs")
+	out, _, err = runTestCmd(t, RootOptions{}, "audit-config", sampleCfgDir, "--format", "json", "--fail-on", "critical")
+	if got := ExitCode(err); got != ExitThreshold {
+		t.Fatalf("expected exit code %d when critical finding present, got %d (err=%v)", ExitThreshold, got, err)
+	}
+	if !strings.Contains(out, "CFG-COMPOSE-001") || !strings.Contains(out, "CFG-DOCKER-001") {
+		t.Fatalf("expected config audit findings in JSON output:\n%s", out)
 	}
 }
 

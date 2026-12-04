@@ -1,0 +1,6 @@
+services:
+  api:
+    image: ghcr.io/example/api:1.2.3
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
