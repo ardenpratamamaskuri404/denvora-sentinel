@@ -168,19 +168,46 @@ func TestDomainTabInputAndAssessmentRendering(t *testing.T) {
 		RiskScore:   0,
 		ResolvedIPs: []string{"93.184.216.34"},
 		Engines: []findings.DomainEngineSummary{
-			{Name: "lexical", Status: "PASS", Summary: "Clean hostname"},
+			{Name: "lexical", Status: "PASS", Summary: "Clean hostname", Details: []string{"No homograph characters"}},
 		},
 		TechStack: []findings.TechFingerprint{
 			{Name: "Cloudflare", Category: "CDN / WAF", Evidence: "Header: CF-Ray", Confidence: "high"},
 		},
 	}
+	snap.Findings = []findings.Finding{
+		{
+			RuleID:      "DOM-TEST-001",
+			Module:      "domain",
+			Title:       "Sample missing HSTS header",
+			Severity:    findings.SeverityLow,
+			Path:        "example.com",
+			Evidence:    "missing=Strict-Transport-Security",
+			Remediation: "Enable HSTS header on HTTPS responses.",
+		},
+	}
 	updated, _ := m.Update(snapshotMsg{snap: snap})
 	m = updated.(Model)
 	view := m.View()
-	for _, want := range []string{"DOMAIN & URL SAFETY INSPECTOR", "SAFE", "93.184.216.34", "Cloudflare"} {
+	for _, want := range []string{
+		"DOMAIN & URL SAFETY INSPECTOR",
+		"SAFE",
+		"93.184.216.34",
+		"No homograph characters",
+		"DETECTED SECURITY FINDINGS & REMEDIATION",
+		"DOM-TEST-001",
+		"missing=Strict-Transport-Security",
+		"Enable HSTS header on HTTPS responses.",
+	} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("expected Domain tab view to contain %q:\n%s", want, view)
 		}
+	}
+
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
+	m = next.(Model)
+	scrolled := m.View()
+	if !strings.Contains(scrolled, "Cloudflare") {
+		t.Fatalf("expected scrolled Domain tab view to contain Cloudflare:\n%s", scrolled)
 	}
 }
 
@@ -241,13 +268,15 @@ func TestResponsiveLayoutWidthHeightAndMonochromeBrand(t *testing.T) {
 	m = updated.(Model)
 
 	for _, sz := range []struct {
-		w, h     int
-		wantText string
-		maxLines int
+		w, h       int
+		wantText   string
+		maxLines   int
+		exactLines bool
 	}{
-		{120, 36, "Inspect. Understand. Secure.", 36},
-		{84, 24, "Inspect. Understand. Secure.", 24},
-		{56, 18, "DENVORA SENTINEL", 22},
+		{140, 44, "Inspect. Understand. Secure.", 44, true},
+		{120, 36, "Inspect. Understand. Secure.", 36, true},
+		{84, 24, "Inspect. Understand. Secure.", 24, true},
+		{56, 18, "DENVORA SENTINEL", 18, true},
 	} {
 		next, _ := m.Update(tea.WindowSizeMsg{Width: sz.w, Height: sz.h})
 		m = next.(Model)
@@ -256,8 +285,8 @@ func TestResponsiveLayoutWidthHeightAndMonochromeBrand(t *testing.T) {
 			t.Fatalf("size %dx%d missing %q:\n%s", sz.w, sz.h, sz.wantText, view)
 		}
 		lines := strings.Split(view, "\n")
-		if len(lines) > sz.maxLines {
-			t.Fatalf("size %dx%d rendered %d lines (exceeds budget %d):\n%s", sz.w, sz.h, len(lines), sz.maxLines, view)
+		if len(lines) > sz.maxLines || (sz.exactLines && len(lines) != sz.h) {
+			t.Fatalf("size %dx%d rendered %d lines (expected %d):\n%s", sz.w, sz.h, len(lines), sz.h, view)
 		}
 	}
 }

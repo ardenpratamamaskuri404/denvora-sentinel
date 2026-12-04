@@ -71,6 +71,7 @@ type Model struct {
 	domainEditing bool
 	showDetail    bool
 	cursor        int
+	domainScroll  int
 	search        textinput.Model
 	domainInput   textinput.Model
 	snapshot      app.DashboardSnapshot
@@ -197,6 +198,7 @@ func (m Model) handleDomainInputKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.statusMsg = "Inspecting domain/URL: " + styles.SanitizeText(val)
+		m.domainScroll = 0
 		return m, m.attemptDomainScanCmd(val)
 	}
 	var cmd tea.Cmd
@@ -257,6 +259,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if idx >= 0 && idx < len(tabTitles) {
 				m.activeTab = Tab(idx)
 				m.cursor = 0
+				m.domainScroll = 0
 				m.showDetail = false
 			}
 		}
@@ -266,6 +269,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if !m.showHelp {
 			m.activeTab = (m.activeTab + 1) % Tab(len(tabTitles))
 			m.cursor = 0
+			m.domainScroll = 0
 			m.showDetail = false
 		}
 		return m, nil
@@ -274,19 +278,42 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if !m.showHelp {
 			m.activeTab = (m.activeTab - 1 + Tab(len(tabTitles))) % Tab(len(tabTitles))
 			m.cursor = 0
+			m.domainScroll = 0
 			m.showDetail = false
 		}
 		return m, nil
 
 	case "up", "k":
+		if m.activeTab == TabDomain {
+			if m.domainScroll > 0 {
+				m.domainScroll--
+			}
+			return m, nil
+		}
 		if m.cursor > 0 {
 			m.cursor--
 		}
 		return m, nil
 
 	case "down", "j":
+		if m.activeTab == TabDomain {
+			m.domainScroll++
+			return m, nil
+		}
 		if maxIdx := m.currentListLen() - 1; m.cursor < maxIdx {
 			m.cursor++
+		}
+		return m, nil
+
+	case "pgup":
+		if m.activeTab == TabDomain {
+			m.domainScroll = max(m.domainScroll-6, 0)
+		}
+		return m, nil
+
+	case "pgdown":
+		if m.activeTab == TabDomain {
+			m.domainScroll += 6
 		}
 		return m, nil
 
