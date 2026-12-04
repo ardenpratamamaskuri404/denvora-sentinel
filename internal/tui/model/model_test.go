@@ -50,11 +50,24 @@ func TestNavigationAcrossTabsAndHelpOverlay(t *testing.T) {
 	if !m.showHelp || !strings.Contains(m.View(), "KEYBOARD SHORTCUTS") {
 		t.Fatal("expected help modal after pressing '?'")
 	}
+	for _, want := range []string{"CLI COMMAND QUICK GUIDE", "SCOPE & AUTHORIZATION WARNING", "dvs update"} {
+		if !strings.Contains(m.View(), want) {
+			t.Fatalf("expected help modal to contain %q", want)
+		}
+	}
 
 	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	m = next.(Model)
 	if m.showHelp {
 		t.Fatal("expected Esc to close help modal")
+	}
+
+	for i, key := range []rune{'1', '2', '3', '4', '5', '6', '7'} {
+		next, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{key}})
+		m = next.(Model)
+		if int(m.activeTab) != i {
+			t.Fatalf("key %q switched to tab %d, want %d", key, m.activeTab, i)
+		}
 	}
 }
 

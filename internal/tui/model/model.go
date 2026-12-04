@@ -251,6 +251,17 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case "1", "2", "3", "4", "5", "6", "7":
+		if !m.showHelp {
+			idx := int(msg.String()[0] - '1')
+			if idx >= 0 && idx < len(tabTitles) {
+				m.activeTab = Tab(idx)
+				m.cursor = 0
+				m.showDetail = false
+			}
+		}
+		return m, nil
+
 	case "tab", "right":
 		if !m.showHelp {
 			m.activeTab = (m.activeTab + 1) % Tab(len(tabTitles))
@@ -301,7 +312,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.domainInput.Focus()
 		return m, textinput.Blink
 
-	case "r":
+	case "r", "s":
+		m.statusMsg = "Running local security scanners..."
 		return m, m.attemptScanCmd()
 	}
 

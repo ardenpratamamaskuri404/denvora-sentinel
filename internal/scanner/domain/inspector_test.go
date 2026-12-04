@@ -40,8 +40,8 @@ func TestInspectOrchestrator(t *testing.T) {
 				skippedCount++
 			}
 		}
-		if skippedCount != 5 {
-			t.Fatalf("expected 5 network engines skipped in offline mode, got %d", skippedCount)
+		if skippedCount != 6 {
+			t.Fatalf("expected 6 network engines skipped in offline mode, got %d", skippedCount)
 		}
 	})
 
@@ -64,6 +64,11 @@ func TestInspectOrchestrator(t *testing.T) {
 			}`))
 		}))
 		defer rdapSrv.Close()
+
+		intelSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"query_status":"no_results"}`))
+		}))
+		defer intelSrv.Close()
 
 		addr := strings.TrimPrefix(webSrv.URL, "https://")
 		httpClient := &http.Client{
@@ -99,6 +104,10 @@ func TestInspectOrchestrator(t *testing.T) {
 			},
 			HTTP: HTTPConfig{
 				HTTPClient: httpClient,
+			},
+			ThreatIntel: ThreatIntelConfig{
+				Endpoint:   intelSrv.URL,
+				HTTPClient: intelSrv.Client(),
 			},
 		})
 		if err != nil {

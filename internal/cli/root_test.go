@@ -6,6 +6,8 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -367,9 +369,9 @@ func TestExecuteMapsUnknownFlagToExitCode2(t *testing.T) {
 func TestV10CLIContractFreeze(t *testing.T) {
 	root := NewRootCmd(RootOptions{})
 	expected := []string{
-		"version", "settings", "rules", "scan", "secrets", "audit-config",
-		"deps", "code", "git-history", "domain", "url",
-		"findings", "history", "report", "init",
+		"version", "settings", "rules", "check", "scan", "secrets", "audit-config",
+		"deps", "code", "git-history", "domain", "url", "sbom",
+		"findings", "history", "report", "init", "update",
 	}
 	registered := make(map[string]bool)
 	for _, sub := range root.Commands() {
@@ -377,7 +379,54 @@ func TestV10CLIContractFreeze(t *testing.T) {
 	}
 	for _, name := range expected {
 		if !registered[name] {
-			t.Fatalf("v1.0 CLI contract missing expected subcommand %q", name)
+			t.Fatalf("v1.5 CLI contract missing expected subcommand %q", name)
 		}
+	}
+}
+
+func TestCheckSBOMAndUpdateCommands(t *testing.T) {
+	// 1. dvs check on local fixture
+	sampleSecrets := filepath.Join("..", "..", "testdata", "sample-secrets")
+	out, _, err := runTestCmd(t, RootOptions{}, "check", sampleSecrets, "--format", "json", "--offline", "--no-history")
+	if err != nil {
+		t.Fatalf("dvs check local failed: %v", err)
+	}
+	if !strings.Contains(out, "SEC-") {
+		t.Fatalf("expected secret findings from dvs check local:\n%s", out)
+	}
+
+	// 2. dvs check on suspicious URL in offline mode
+	out, _, err = runTestCmd(t, RootOptions{}, "check", "http://paypal.com@evil-login.xyz/signin", "--offline", "--format", "json", "--no-history")
+	if err != nil {
+		t.Fatalf("dvs check domain failed: %v", err)
+	}
+	if !strings.Contains(out, "DOM-") || !strings.Contains(out, `"verdict": "RISKY"`) {
+		t.Fatalf("expected DOM- RISKY findings from dvs check url:\n%s", out)
+	}
+
+	// 3. dvs sbom cyclonedx & spdx
+	sampleDeps := filepath.Join("..", "..", "testdata", "sample-deps")
+	out, _, err = runTestCmd(t, RootOptions{}, "sbom", sampleDeps, "--format", "cyclonedx")
+	if err != nil || !strings.Contains(out, `"bomFormat": "CycloneDX"`) {
+		t.Fatalf("dvs sbom cyclonedx failed: err=%v out=%s", err, out)
+	}
+	out, _, err = runTestCmd(t, RootOptions{}, "sbom", sampleDeps, "--format", "spdx")
+	if err != nil || !strings.Contains(out, `"spdxVersion": "SPDX-2.3"`) {
+		t.Fatalf("dvs sbom spdx failed: err=%v out=%s", err, out)
+	}
+
+	// 4. dvs update --check against mocked GitHub release endpoint
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"tag_name":"v9.9.9","html_url":"https://example.com/releases/v9.9.9","assets":[]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("DVS_UPDATE_API_URL", srv.URL)
+
+	out, _, err = runTestCmd(t, RootOptions{}, "update", "--check", "--format", "json")
+	if err != nil {
+		t.Fatalf("dvs update --check failed: %v", err)
+	}
+	if !strings.Contains(out, `"update_available": true`) || !strings.Contains(out, `"latest_version": "9.9.9"`) {
+		t.Fatalf("unexpected dvs update --check JSON output:\n%s", out)
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/config"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/rules"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/astgo"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/codeaudit"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/configaudit"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/deps"
@@ -35,6 +36,7 @@ type LocalService struct {
 	configScanner *configaudit.Scanner
 	depsScanner   *deps.Scanner
 	codeScanner   *codeaudit.Scanner
+	astGoScanner  *astgo.Scanner
 	gitScanner    *githistory.Scanner
 
 	mu          sync.Mutex
@@ -74,6 +76,7 @@ func NewLocalService(target string, cfg config.Result) (*LocalService, error) {
 		configScanner: ca,
 		depsScanner:   da,
 		codeScanner:   cs,
+		astGoScanner:  astgo.NewScanner(),
 		gitScanner:    gs,
 	}, nil
 }
@@ -108,18 +111,18 @@ func (s *LocalService) Modules() []ModuleDescriptor {
 		{
 			ID:              "domain",
 			Name:            "Domain & URL Safety",
-			TargetVersion:   "v0.5",
+			TargetVersion:   "v1.5",
 			Status:          ModuleImplemented,
-			Description:     "Multi-engine safety verdict (Lexical, DNS, RDAP, TLS, HTTP, Tech Fingerprint).",
+			Description:     "Multi-engine safety verdict (Lexical, DNS, RDAP, TLS, HTTP, Tech, Threat-Intel).",
 			SupportedInputs: []string{"Domain names", "HTTP/HTTPS URLs"},
 		},
 		{
 			ID:              "code",
-			Name:            "Code & Git History",
-			TargetVersion:   "v0.6",
+			Name:            "Code & Go AST SAST",
+			TargetVersion:   "v1.5",
 			Status:          ModuleImplemented,
-			Description:     "Scoped pattern checks with heuristic labels plus Git commit-history secret scanning.",
-			SupportedInputs: []string{"Go", "JavaScript/TypeScript", "Python", "Git history"},
+			Description:     "Go AST taint/structural SAST plus scoped JS/TS/Python security pattern checks.",
+			SupportedInputs: []string{"Go AST", "JavaScript/TypeScript", "Python", "Git history"},
 		},
 		{
 			ID:              "git-history",
@@ -333,6 +336,21 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 		}
 		activeModules = append(activeModules, "code")
 		mergeFindings(res.Findings)
+
+		astRes, astErr := s.astGoScanner.Scan(ctx, astgo.ScanOptions{
+			Target:   target,
+			Config:   s.cfg.Config,
+			Excludes: req.Exclude,
+		})
+		if astErr != nil {
+			return findings.Report{}, astErr
+		}
+		for _, d := range astRes.Diagnostics {
+			if d.Scanner == "code" && (d.Code == "SUPPRESSED_FINDING" || d.Code == "READ_ERROR") {
+				allDiags = append(allDiags, d)
+			}
+		}
+		mergeFindings(astRes.Findings)
 	}
 
 	if runGitHistory {

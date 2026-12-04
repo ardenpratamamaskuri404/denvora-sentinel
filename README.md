@@ -7,17 +7,17 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg?style=flat-square" alt="License: Apache-2.0" /></a>
-    <img src="https://img.shields.io/badge/Language-Go%201.24+-00ADD8.svg?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
+    <img src="https://img.shields.io/badge/Language-Go%201.26+-00ADD8.svg?style=flat-square&logo=go&logoColor=white" alt="Go 1.26+" />
     <img src="https://img.shields.io/badge/Interface-CLI%20%2B%20Bubble%20Tea%20TUI-111827.svg?style=flat-square" alt="CLI and TUI" />
-    <img src="https://img.shields.io/badge/Status-v0.4%20Active%20Development-blue.svg?style=flat-square" alt="Status: v0.4 Active Development" />
+    <img src="https://img.shields.io/badge/Release-v1.5.0-brightgreen.svg?style=flat-square" alt="Release: v1.5.0" />
   </p>
 </div>
 
 ---
 
-**Denvora Sentinel** (`dvs`) is an open-source, cross-platform cybersecurity toolkit designed to inspect local software repositories, surface risky configuration or dependency patterns, detect exposed secrets, and evaluate domain/URL safety across transparent defensive engines — directly from your terminal.
+**Denvora Sentinel** (`dvs`) is an open-source, cross-platform cybersecurity toolkit designed to inspect local software repositories, detect exposed secrets, audit configurations and dependencies, perform Go AST SAST analysis, export CycloneDX/SPDX SBOMs, and evaluate domain/URL safety with Threat-Intel enrichment — directly from your terminal.
 
-> **Project Status:** **`v1.0.0` Stable Core Release** (`Phase 0` through `v1.0` complete — cross-platform CLI & Bubble Tea TUI toolkit ready for production use). Long-term expansions (`v1.5`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Project Status:** **`v1.5.0` AppSec, SBOM & Threat-Intel Release** (`Phase 0` through `v1.5` complete — cross-platform CLI & Bubble Tea TUI with `dvs check`, `dvs sbom`, Go AST SAST, and verified self-update via `dvs update`). Long-term expansions (`v2.0`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
@@ -51,10 +51,11 @@ Read the full walkthrough in [docs/USAGE-AND-WORKFLOW.md](docs/USAGE-AND-WORKFLO
 | **Secret Scanner** | Detect exposed tokens, API keys, and private key indicators in local files with strict redaction | `v0.2` | Implemented |
 | **Configuration Auditor** | Inspect `.env`, Docker/Compose, and app configs for risky security defaults | `v0.3` | Implemented |
 | **Dependency Auditor** | Check manifests and lockfiles against security advisories with explicit `--offline` support | `v0.4` | Implemented |
-| **Domain & URL Safety Inspector** | Multi-engine domain/URL safety verdict (`SAFE`/`CAUTION`/`RISKY`) + passive tech stack fingerprinting | `v0.5` | Implemented |
-| **Code & Git History Analyzer** | Scoped pattern checks with heuristic confidence labels plus Git commit-history leak scanning | `v0.6` | Implemented |
+| **Domain & URL Safety Inspector** | Multi-engine domain/URL safety verdict (`SAFE`/`CAUTION`/`RISKY`), tech fingerprinting, and passive Threat-Intel IOC lookups | `v1.5` | Implemented |
+| **Code, Go AST SAST & Git History** | Scoped Go/JS/TS/Python rules, Go AST taint/TLS/HTTP analysis, plus Git commit-history secret scanning | `v1.5` | Implemented |
+| **SBOM & Self-Update** | Export `CycloneDX 1.5` & `SPDX 2.3` JSON SBOMs (`dvs sbom`) and SHA-256 verified upgrades (`dvs update`) | `v1.5` | Implemented |
 | **Reporting, History & Policy** | JSON `1.0.0`, pure-Go SQLite history, self-contained HTML, SARIF 2.1.0, `dvs init`, `--fail-on` CI gates | `v0.7` | Implemented |
-| **Cybersecurity Suite Expansion** | AST SAST & SBOM (`v1.5`), IaC/Cloud CSPM (`v2.0`), Host Hardening/YARA/Logs (`v2.5`), Plugin SDK (`v3.0`) | `v1.5`–`v3.0` | Long-term |
+| **Cybersecurity Suite Expansion** | IaC/Cloud CSPM (`v2.0`), Host Hardening/YARA/Logs (`v2.5`), Plugin SDK (`v3.0`) | `v2.0`–`v3.0` | Long-term |
 
 ---
 
@@ -67,7 +68,7 @@ Download the archive for your OS/architecture from [GitHub Releases](https://git
 ```bash
 # Linux / macOS checksum verification & install
 sha256sum -c SHA256SUMS --ignore-missing
-tar -xzf denvora-sentinel_1.0.0_linux_amd64.tar.gz
+tar -xzf denvora-sentinel_1.5.0_linux_amd64.tar.gz
 sudo mv dvs /usr/local/bin/dvs
 dvs version
 ```
@@ -75,23 +76,29 @@ dvs version
 On Windows PowerShell:
 
 ```powershell
-Get-FileHash .\denvora-sentinel_1.0.0_windows_amd64.zip -Algorithm SHA256
-Expand-Archive .\denvora-sentinel_1.0.0_windows_amd64.zip -DestinationPath $env:USERPROFILE\bin
-$env:Path += ";$env:USERPROFILE\bin"
+Get-FileHash .\denvora-sentinel_1.5.0_windows_amd64.zip -Algorithm SHA256
+Expand-Archive .\denvora-sentinel_1.5.0_windows_amd64.zip -DestinationPath D:\dvs
 dvs.exe version
+```
+
+Already installed from an earlier release (`v1.0.0+`)? Upgrade automatically with built-in SHA-256 checksum verification:
+
+```bash
+dvs update --check   # Check latest GitHub Release without installing
+dvs update           # Download, verify SHA256SUMS, and replace dvs binary atomically
 ```
 
 ### Option 2: Install via Go Toolchain (`Go 1.26+`, no CGO required)
 
 ```bash
-go install github.com/ardenpratamamaskuri404/denvora-sentinel/cmd/dvs@v1.0.0
+go install github.com/ardenpratamamaskuri404/denvora-sentinel/cmd/dvs@v1.5.0
 dvs version
 ```
 
 ### Option 3: Container Image (`ghcr.io` GitHub Packages)
 
 ```bash
-docker run --rm -v "$(pwd):/workspace:ro" ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.0.0 scan /workspace --no-history
+docker run --rm -v "$(pwd):/workspace:ro" ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.0 scan /workspace --no-history
 ```
 
 ### Option 4: Build From Source
@@ -119,7 +126,12 @@ Run direct CLI inspections and exports:
 # Inspect version and build metadata
 dvs version
 
-# Run enabled local scanners on the current project
+# One-command smart check (auto-detects local folder, domain, or URL)
+dvs check .
+dvs check example.com
+dvs check https://example.com/login
+
+# Run enabled local scanners on the current project (Secrets, Config, Deps, Code + Go AST SAST)
 dvs scan .
 
 # Run only the Secret Scanner with JSON export
@@ -128,17 +140,23 @@ dvs secrets . --format json --output ./sentinel-report.json
 # Audit risky application configuration files
 dvs audit-config ./deploy
 
-# Inspect dependencies (offline or explicit advisory lookup, v0.4)
+# Inspect dependencies offline or via OSV advisories, and export CycloneDX / SPDX SBOM
 dvs deps . --offline
+dvs sbom . --format cyclonedx --output ./sbom-cyclonedx.json
+dvs sbom . --format spdx --output ./sbom-spdx.json
 
-# Assess domain / URL safety and passive tech stack engines (v0.5)
+# Assess domain / URL safety, tech stack & Threat-Intel IOC feeds
 dvs domain example.com
 dvs url https://example.com/login --offline
 
-# Run heuristic Go/JS/Python code checks & Git history secret scan (v0.6)
+# Run Go AST SAST + JS/Python code checks & Git history secret scan
 dvs code .
 dvs git-history . --max-commits 100
 dvs git-history --print-hook
+
+# Self-update installed binary cleanly from GitHub Releases
+dvs update --check
+dvs update
 
 # Export a saved scan report (JSON, self-contained HTML, or SARIF 2.1.0)
 dvs history
@@ -168,7 +186,8 @@ Denvora Sentinel follows a disciplined, milestone-driven release strategy where 
 | **v0.7** | History, HTML & SARIF *(Done)* | Pure-Go SQLite history, HTML reports, SARIF 2.1.0, `--fail-on` CI gates, `dvs init` |
 | **v0.8** | Release Candidate *(Done)* | Large-repo benchmarks, multi-size TUI verification, cross-platform release builds, threat review |
 | **v1.0** | Stable Core Release *(Done)* | Frozen CLI/report contracts, automated release packages (`SHA256SUMS`), install guide, changelog |
-| **v1.5–v3.0** | Long-Term Cybersecurity Suite | AST SAST & SBOM (`v1.5`), IaC/Container/Cloud (`v2.0`), Host Hardening/YARA/Logs (`v2.5`), Plugin SDK (`v3.0`) |
+| **v1.5** | AppSec, SBOM & UX *(Done)* | Go AST SAST, CycloneDX/SPDX SBOM (`dvs sbom`), Threat-Intel IOCs, `dvs check`, `dvs update`, TUI overhaul |
+| **v2.0–v3.0** | Long-Term Cybersecurity Suite | IaC/Container/Cloud (`v2.0`), Host Hardening/YARA/Logs (`v2.5`), Plugin SDK (`v3.0`) |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md) for full acceptance criteria and technical details.
 

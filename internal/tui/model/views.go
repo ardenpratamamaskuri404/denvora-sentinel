@@ -41,6 +41,7 @@ func (m Model) View() string {
 		sections = append(sections, m.renderBody(contentWidth))
 	}
 
+	sections = append(sections, m.renderQuickBar(contentWidth))
 	sections = append(sections, m.renderFooter(contentWidth))
 	return strings.Join(sections, "\n")
 }
@@ -56,30 +57,91 @@ func (m Model) renderTooSmall() string {
 func (m Model) renderHeader(width int) string {
 	ver := m.version
 	if ver == "" {
-		ver = "v0.1"
+		ver = "1.5.0"
 	}
-	left := m.theme.Brand.Render("DENVORA SENTINEL") + m.theme.Muted.Render("  "+ver)
-	right := m.theme.Ready.Render("[READY]")
+	readyDot := "[READY]"
 	if !m.theme.NoColor {
-		right = m.theme.Ready.Render("● READY")
+		readyDot = "● READY"
 	}
-	gap := max(width-lipgloss.Width(left)-lipgloss.Width(right)-2, 1)
-	line := left + strings.Repeat(" ", gap) + right
-	return m.theme.Header.Width(width).Render(line)
+
+	implemented := 0
+	for _, mod := range m.snapshot.Modules {
+		if mod.Status == "implemented" {
+			implemented++
+		}
+	}
+	totalMods := max(len(m.snapshot.Modules), 1)
+	pct := (implemented * 100) / totalMods
+	barFill := max((implemented*10)/totalMods, 0)
+	bar := strings.Repeat("█", barFill) + strings.Repeat("░", 10-barFill)
+	if m.theme.NoColor {
+		bar = strings.Repeat("#", barFill) + strings.Repeat("-", 10-barFill)
+	}
+
+	if width < 86 {
+		left := m.theme.Brand.Render("DENVORA SENTINEL") + m.theme.Muted.Render("  v"+strings.TrimPrefix(ver, "v"))
+		right := m.theme.Ready.Render(readyDot)
+		gap := max(width-lipgloss.Width(left)-lipgloss.Width(right)-2, 1)
+		return m.theme.Header.Width(width).Render(left + strings.Repeat(" ", gap) + right)
+	}
+
+	logoRows := []string{
+		m.theme.Muted.Render("Welcome to"),
+		m.theme.LogoTop.Render("██████╗ ███████╗███╗   ██╗██╗   ██╗ ██████╗ ██████╗  █████╗ "),
+		m.theme.LogoMid.Render("██╔══██╗██╔════╝████╗  ██║██║   ██║██╔═══██╗██╔══██╗██╔══██╗"),
+		m.theme.LogoBot.Render("██████╔╝███████╗██║ ╚████║ ╚████╔╝ ╚██████╔╝██║  ██║██║  ██║"),
+		m.theme.Muted.Render("╚═════╝ ╚══════╝╚═╝  ╚═══╝  ╚═══╝   ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝  SENTINEL"),
+	}
+	if m.theme.NoColor {
+		logoRows = []string{
+			"Welcome to",
+			" ____  _____ _   ___     _____  ____    _    ",
+			"|  _ \\| ____| \\ | \\ \\   / / _ \\|  _ \\  / \\   ",
+			"| | | |  _| |  \\| |\\ \\ / / | | | |_) |/ _ \\  ",
+			"|____/|_____|_|\\__| \\_/  \\___/|_| \\_/_/ \\_\\ SENTINEL",
+		}
+	}
+
+	target := styles.TruncatePath(m.snapshot.Target, 26)
+	if target == "" {
+		target = "."
+	}
+	metaRows := []string{
+		m.theme.Brand.Render("CLI v"+strings.TrimPrefix(ver, "v")) + "  " + m.theme.Ready.Render(readyDot),
+		m.theme.Muted.Render("Target:  ") + m.theme.Text.Render(target),
+		m.theme.Muted.Render("Scans:   ") + m.theme.Text.Render(fmt.Sprintf("%d recorded  |  Findings: %d", len(m.snapshot.RecentScans), m.snapshot.Summary.TotalFindings)),
+		m.theme.Muted.Render("Modules: ") + fmt.Sprintf("[%s] %d%% (%d/%d)", bar, pct, implemented, len(m.snapshot.Modules)),
+		m.theme.Muted.Render("Docs:    https://github.com/ardenpratamamaskuri404/denvora-sentinel"),
+	}
+
+	leftBlock := strings.Join(logoRows, "\n")
+	rightBlock := strings.Join(metaRows, "\n")
+	gap := max(width-lipgloss.Width(leftBlock)-lipgloss.Width(rightBlock)-3, 2)
+	joined := lipgloss.JoinHorizontal(lipgloss.Top, leftBlock, strings.Repeat(" ", gap), rightBlock)
+	return m.theme.Header.Width(width).Render(joined)
 }
 
 func (m Model) renderNav(width int) string {
 	var tabs []string
 	for i, title := range tabTitles {
+		num := i + 1
+		marker := "○"
+		if m.theme.NoColor {
+			marker = " "
+		}
 		if Tab(i) == m.activeTab {
-			tabs = append(tabs, m.theme.NavActive.Render(title))
+			marker = "●"
+			if m.theme.NoColor {
+				marker = "*"
+			}
+			tabs = append(tabs, m.theme.NavActive.Render(fmt.Sprintf("%s %d %s", marker, num, title)))
 		} else {
-			tabs = append(tabs, m.theme.NavInactive.Render(title))
+			tabs = append(tabs, m.theme.NavInactive.Render(fmt.Sprintf("%s %d %s", marker, num, title)))
 		}
 	}
-	row := strings.Join(tabs, " ")
+	row := lipgloss.JoinHorizontal(lipgloss.Top, tabs...)
 	if lipgloss.Width(row) > width {
-		row = fmt.Sprintf("[%d/%d] %s", int(m.activeTab)+1, len(tabTitles), tabTitles[m.activeTab])
+		row = fmt.Sprintf("[%d/%d] %s  (1-7 to switch)", int(m.activeTab)+1, len(tabTitles), tabTitles[m.activeTab])
 	}
 	return row
 }
@@ -110,21 +172,22 @@ func (m Model) renderDashboard(width int) string {
 	if target == "" {
 		target = "."
 	}
-	modeLabel := "Live Local Scanner (v0.2)"
+	modeLabel := "Live Local Core"
 	sevTitle := "SEVERITY"
 	recentTitle := "RECENT SCANS"
 	if m.snapshot.UsingSampleData {
-		modeLabel = "v0.1 Sample Preview"
+		modeLabel = "Sample Preview"
 		sevTitle = "SEVERITY (SAMPLE)"
 		recentTitle = "RECENT SCANS (SAMPLE PREVIEW)"
 	}
-	meta := fmt.Sprintf("PROJECT: %s   |   MODE: %s", target, modeLabel)
+	meta := m.theme.Muted.Render(fmt.Sprintf("WORKSPACE: %s   |   ENGINE: %s", target, modeLabel))
 
 	overview := strings.Join([]string{
 		m.theme.PanelTitle.Render("SCAN OVERVIEW"),
 		fmt.Sprintf("Scans:    %d", len(m.snapshot.RecentScans)),
 		fmt.Sprintf("Findings: %d", m.snapshot.Summary.TotalFindings),
 		fmt.Sprintf("Files:    %d scanned", m.snapshot.Summary.FilesScanned),
+		fmt.Sprintf("Skipped:  %d", m.snapshot.Summary.FilesSkipped),
 	}, "\n")
 
 	sev := strings.Join([]string{
@@ -138,26 +201,30 @@ func (m Model) renderDashboard(width int) string {
 	var modLines []string
 	modLines = append(modLines, m.theme.PanelTitle.Render("MODULES"))
 	for _, mod := range m.snapshot.Modules {
+		if len(modLines) >= 9 {
+			break
+		}
 		modLines = append(modLines, fmt.Sprintf("%-13s %s", mod.ID, strings.ToUpper(string(mod.Status))))
 	}
 	mods := strings.Join(modLines, "\n")
 
+	cardHeight := max(len(modLines), 6)
 	var grid string
 	switch {
 	case width >= wideBreakpoint:
 		colW := max((width-6)/3, 22)
 		grid = lipgloss.JoinHorizontal(
 			lipgloss.Top,
-			m.theme.Panel.Width(colW).Render(overview),
-			m.theme.Panel.Width(colW).Render(sev),
-			m.theme.Panel.Width(colW).Render(mods),
+			m.theme.Panel.Width(colW).Height(cardHeight).Render(overview),
+			m.theme.Panel.Width(colW).Height(cardHeight).Render(sev),
+			m.theme.Panel.Width(colW).Height(cardHeight).Render(mods),
 		)
 	case width >= mediumBreakpoint:
 		colW := max((width-4)/2, 24)
 		top := lipgloss.JoinHorizontal(
 			lipgloss.Top,
-			m.theme.Panel.Width(colW).Render(overview),
-			m.theme.Panel.Width(colW).Render(sev),
+			m.theme.Panel.Width(colW).Height(6).Render(overview),
+			m.theme.Panel.Width(colW).Height(6).Render(sev),
 		)
 		grid = top + "\n" + m.theme.Panel.Width(width-2).Render(mods)
 	default:
@@ -171,12 +238,25 @@ func (m Model) renderDashboard(width int) string {
 
 	var recent []string
 	recent = append(recent, m.theme.PanelTitle.Render(recentTitle))
-	for _, sc := range m.snapshot.RecentScans {
-		recent = append(recent, fmt.Sprintf("%-10s %-28s findings=%d", strings.ToUpper(string(sc.Status)), styles.TruncatePath(sc.Target, 28), sc.FindingCount))
+	if len(m.snapshot.RecentScans) == 0 {
+		recent = append(recent, m.theme.Muted.Render("No scan history recorded yet. Press s to scan or d to check a domain/URL."))
+	}
+	for i, sc := range m.snapshot.RecentScans {
+		if i >= 6 {
+			break
+		}
+		recent = append(recent, fmt.Sprintf("%-10s %-30s findings=%d", strings.ToUpper(string(sc.Status)), styles.TruncatePath(sc.Target, 30), sc.FindingCount))
 	}
 	recentBox := m.theme.Panel.Width(max(width-2, 24)).Render(strings.Join(recent, "\n"))
 
-	return meta + "\n" + grid + "\n" + recentBox
+	scopeNote := m.theme.Panel.Width(max(width-2, 24)).Render(strings.Join([]string{
+		m.theme.PanelTitle.Render("COMMAND GUIDE & SCOPE WARNING"),
+		"CLI Quick Start:  dvs check <path|domain|url>  |  dvs scan <path>  |  dvs sbom <path>  |  dvs update",
+		m.theme.SevMedium.Render("WARNING:") + " Only scan repositories, systems, and domains you own or are authorized to inspect.",
+		m.theme.Muted.Render("Adjust scope anytime via .dvsignore, --offline (no DNS/TLS/OSV/ThreatIntel probes), or dvs init."),
+	}, "\n"))
+
+	return meta + "\n" + grid + "\n" + recentBox + "\n" + scopeNote
 }
 
 func (m Model) renderFindings(width int) string {
@@ -237,7 +317,7 @@ func (m Model) renderScans(width int) string {
 	}
 	lines = append(lines, m.theme.PanelTitle.Render(scansTitle))
 	if len(m.snapshot.RecentScans) == 0 {
-		lines = append(lines, m.theme.Muted.Render("No scans recorded yet. Press r to start a scan."))
+		lines = append(lines, m.theme.Muted.Render("No scans recorded yet. Press s or r to start a scan."))
 	}
 	for i, sc := range m.snapshot.RecentScans {
 		prefix := "  "
@@ -332,10 +412,11 @@ func (m Model) renderModules(width int) string {
 func (m Model) renderReports(width int) string {
 	lines := []string{
 		m.theme.PanelTitle.Render("REPORT EXPORTS"),
-		"Supported export formats (active in v0.7):",
+		"Supported export formats:",
 		"  - JSON (schema v1.0.0)   [dvs report --format json]",
 		"  - HTML (self-contained)  [dvs report --format html]",
 		"  - SARIF 2.1.0 (CI/CD)    [dvs report --format sarif]",
+		"  - SBOM CycloneDX / SPDX  [dvs sbom <path> --format cyclonedx|spdx]",
 		"",
 		m.theme.Muted.Render("All exports enforce secret redaction prior to serialization and persistence."),
 	}
@@ -360,6 +441,11 @@ func (m Model) renderSettings(width int) string {
 		fmt.Sprintf("Offline Mode:    %t", cfg.Scan.Offline),
 		fmt.Sprintf("History Enabled: %t (retention %dd)", cfg.History.Enabled, cfg.History.RetentionDays),
 		fmt.Sprintf("Output Format:   %s (fail_on=%s, no_color=%t)", cfg.Output.Format, failOn, cfg.Output.NoColor),
+		"",
+		m.theme.PanelTitle.Render("SCOPE & SAFETY CONTROLS"),
+		"  - Create/edit .dvsignore (or run `dvs init`) to exclude paths from local scans.",
+		"  - Pass --offline to disable live DNS, RDAP, TLS, HTTP, OSV, and Threat-Intel lookups.",
+		"  - Pass --max-file-size or --fail-on to tune scan boundaries and CI exit gates.",
 	}
 	return m.theme.Panel.Width(max(width-2, 24)).Render(strings.Join(lines, "\n"))
 }
@@ -367,24 +453,53 @@ func (m Model) renderSettings(width int) string {
 func (m Model) renderHelpModal(width int) string {
 	lines := []string{
 		m.theme.PanelTitle.Render("KEYBOARD SHORTCUTS"),
+		"  1 - 7             Jump directly to Dashboard..Settings",
 		"  Tab / Shift+Tab   Switch views (Dashboard..Settings)",
 		"  Left / Right      Switch views",
 		"  Up / Down / j / k Move selection in lists",
 		"  Enter             Open / toggle item details",
 		"  /                 Search findings",
 		"  d                 Inspect domain or URL safety",
-		"  r                 Trigger scan (v0.2+ scanner hook)",
+		"  s / r             Trigger local workspace scan",
 		"  ?                 Toggle this help overlay",
 		"  Esc               Close overlay / clear filter",
 		"  q / Ctrl+C        Quit Denvora Sentinel",
+		"",
+		m.theme.PanelTitle.Render("CLI COMMAND QUICK GUIDE"),
+		"  dvs check <target>        Auto-detect path, domain, or URL",
+		"  dvs scan <dir>            Full local security scan",
+		"  dvs domain <host>         Domain/URL phishing & TLS check",
+		"  dvs sbom <dir>            Export CycloneDX / SPDX SBOM",
+		"  dvs update [--check]      Self-update to latest GitHub release",
+		"",
+		m.theme.PanelTitle.Render("SCOPE & AUTHORIZATION WARNING"),
+		"  Only scan repositories, apps, and domains you own or have",
+		"  explicit authorization to assess. Adjust scope via .dvsignore,",
+		"  --offline (no live network probes), or --max-file-size.",
 	}
-	return m.theme.Modal.Width(max(min(width-4, 68), 36)).Render(strings.Join(lines, "\n"))
+	return m.theme.Modal.Width(max(min(width-4, 74), 40)).Render(strings.Join(lines, "\n"))
+}
+
+func (m Model) renderQuickBar(width int) string {
+	var body string
+	switch {
+	case m.domainEditing:
+		body = m.theme.Brand.Render("CHECK TARGET (Domain / URL): ") + m.domainInput.View() + "   " + m.theme.Muted.Render("[Enter run | Esc cancel]")
+	case m.searching:
+		body = m.theme.Brand.Render("FILTER FINDINGS (/): ") + m.search.View() + "   " + m.theme.Muted.Render("[Enter apply | Esc clear]")
+	default:
+		body = m.theme.Muted.Render("Quick Input > Press ") +
+			m.theme.Text.Render("d") + m.theme.Muted.Render(" to check domain/URL, ") +
+			m.theme.Text.Render("s") + m.theme.Muted.Render(" to scan workspace, or ") +
+			m.theme.Text.Render("/") + m.theme.Muted.Render(" to search findings.")
+	}
+	return m.theme.PromptBox.Width(max(width-2, 24)).Render(body)
 }
 
 func (m Model) renderFooter(width int) string {
-	hints := "? Help  Tab/<- -> Views  Up/Down Move  Enter Open  / Search  r Scan  q Quit"
+	hints := "1-7 Tabs  |  s Scan  |  d Check Domain/URL  |  / Search  |  Enter Details  |  ? Help  |  q Quit"
 	if len(hints) > width {
-		hints = "? Help  Tab Views  Enter Open  q Quit"
+		hints = "1-7 Tabs | s Scan | d Domain | ? Help | q Quit"
 	}
 	return m.theme.Footer.Width(width).Render(hints)
 }

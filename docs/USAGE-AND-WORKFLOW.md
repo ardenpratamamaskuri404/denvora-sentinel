@@ -1,7 +1,7 @@
 # Usage Guide & System Workflow
 
 **Product:** Denvora Sentinel (`dvs`)  
-**Status:** Architectural & operational guide (`Phase 0` → `v1.0`)
+**Status:** Architectural & operational guide (`Phase 0` → `v1.5`)
 
 ---
 
@@ -32,7 +32,7 @@ Many existing security scanners are either fragmented across separate tools, noi
 
 ## 3. How to Use `dvs` (Intended Workflows)
 
-> **Note:** Features activate progressively by release milestone (`Phase 0` → `v1.0`). Check [ROADMAP.md](ROADMAP.md) for current release availability.
+> **Note:** Features cover the complete `v1.5` cybersecurity toolkit (`Phase 0` → `v1.5`). Check [ROADMAP.md](ROADMAP.md) for long-term `v2.0+` plans.
 
 ### A. Interactive TUI Mode (Human Exploration)
 
@@ -42,41 +42,37 @@ Launch the terminal dashboard inside any project directory:
 dvs
 ```
 
-1. **Dashboard** shows target path, last scan timestamp, total findings by severity, and module readiness.
-2. Press `r` to start a local scan or `d` to jump to the **Domain** tab and inspect a domain/URL verdict.
-3. Switch to **Findings** (`Tab` / arrow keys) to filter by severity/module/confidence, search with `/`, and press `Enter` to inspect redacted evidence and remediation steps.
-4. Open **Reports** (`dvs report`) or **Domain** (`Tab`), and manage saved scans cleanly with `dvs history` / `dvs history clear --yes`.
+1. **Dashboard** shows the `DENVORA SENTINEL` header banner, target path, total findings by severity, module readiness, recent scans, and built-in **Command Guide & Scope Warning**.
+2. Press `1`–`7` (or `Tab` / arrow keys) to switch views directly, press `s` or `r` to start a local scan, or press `d` to inspect a domain/URL verdict.
+3. Switch to **Findings** (`2` / `/`) to filter by rule ID/title/path and press `Enter` to inspect redacted evidence and remediation steps.
+4. Press `?` anytime for keyboard shortcuts, CLI command quick reference, and scope adjustment controls (`.dvsignore`, `--offline`, `--exclude`).
 
 ### B. Direct CLI Mode (Fast Checks & Scripting)
 
 ```bash
-# 1. Verify binary & rule-set version (Phase 0)
+# 1. Verify binary & rule-set version
 dvs version
 
-# 2. Initialize a project .dvs.yaml config with safe defaults (v0.7)
+# 2. One-command smart check (local folder, domain, or URL)
+dvs check .
+dvs check example.com
+
+# 3. Run full enabled local scan or specific modules
 dvs init
-
-# 3. Run Secret Scanner only with redacted line context (v0.2)
 dvs secrets . --show-context
-
-# 4. Run full enabled local scan and export JSON report (v0.2+)
 dvs scan . --format json --output ./sentinel-report.json
-
-# 5. Audit risky application configuration files (v0.3)
-dvs audit-config ./deploy --format text
-
-# 6. Check dependencies offline or with explicit advisory lookup (v0.4)
 dvs deps . --offline
 
-# 7. Assess whether a domain or URL is safe to open + inspect tech engines (v0.5)
+# 4. Generate CycloneDX 1.5 or SPDX 2.3 SBOM
+dvs sbom . --format cyclonedx --output ./sbom.json
+
+# 5. Assess domain/URL safety & Threat-Intel IOC lookup
 dvs domain example.com
 dvs url https://example.com/login --offline
 
-# 8. CI/CD policy gate with SARIF upload (v0.7)
+# 6. CI/CD policy gate & self-update
 dvs scan . --format sarif --output ./sentinel.sarif --fail-on high --no-history
-
-# 9. Clear local scan history (requires explicit --yes)
-dvs history clear --before 30d --yes
+dvs update --check
 ```
 
 ---

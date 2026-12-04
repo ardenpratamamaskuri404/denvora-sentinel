@@ -3,7 +3,7 @@
 **Interface:** Interactive Terminal UI  
 **Framework:** Bubble Tea  
 **Styling:** Lipgloss  
-**Status:** Baseline frozen for `v0.1`–`v1.0`
+**Status:** Active specification (`v1.5` UX overhaul)
 
 ## 1. Design intent
 
@@ -37,23 +37,25 @@ Use color semantically. Do not color every heading green; reserve `#65D66E` for 
 ## 3. Layout concept
 
 ```text
-┌ DENVORA SENTINEL ───────────────────────── v0.x ── ● READY ┐
-│  Dashboard   Findings   Scans   Modules   Reports   Settings│
-├─────────────────────────────────────────────────────────────┤
-│  PROJECT: ./sample-app                 LAST SCAN: 2m ago    │
-├──────────────────────┬──────────────────────┬───────────────┤
+Welcome to
+██████╗ ███████╗███╗   ██╗██╗   ██╗ ██████╗ ██████╗  █████╗    CLI v1.5.0  ● READY
+██╔══██╗██╔════╝████╗  ██║██║   ██║██╔═══██╗██╔══██╗██╔══██╗   Target:  ./sample-app
+██████╔╝███████╗██║ ╚████║ ╚████╔╝ ╚██████╔╝██║  ██║██║  ██║   Scans:   12 | Findings: 24
+╚═════╝ ╚══════╝╚═╝  ╚═══╝  ╚═══╝   ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝   Modules: [██████████] 100%
+
+[● 1 Dashboard] [○ 2 Findings] [○ 3 Scans] [○ 4 Domain] [○ 5 Modules] [○ 6 Reports] [○ 7 Settings]
+┌──────────────────────┬──────────────────────┬───────────────┐
 │  SCAN OVERVIEW       │  SEVERITY            │  MODULES      │
-│  Scans       12      │  Critical  1         │  Secrets  ON  │
-│  Findings    24      │  High      3         │  Config   ON  │
-│  Status   READY      │  Medium    7         │  Deps     OFF │
-├──────────────────────┴──────────────────────┴───────────────┤
+│  Scans:    12        │  [CRIT] 1            │  secrets      │
+│  Findings: 24        │  [HIGH] 3            │  audit-config │
+│  Files:    420       │  [MED]  7            │  code (AST)   │
+└──────────────────────┴──────────────────────┴───────────────┘
 │  RECENT SCANS                                                │
-│  STATUS      TARGET              FINDINGS       WHEN         │
-│  COMPLETE    ./sample-app        11             2m ago        │
-│  COMPLETE    ./demo-api           4             yesterday     │
-├─────────────────────────────────────────────────────────────┤
-│  ? Help   Enter Open   / Search   r Run Scan   q Quit         │
-└─────────────────────────────────────────────────────────────┘
+│  COMMAND GUIDE & SCOPE WARNING (only scan authorized targets)│
+├──────────────────────────────────────────────────────────────┤
+│  Quick Input > Press d Domain/URL | s Scan | / Search        │
+│  1-7 Tabs | s Scan | d Domain | / Search | ? Help | q Quit   │
+└──────────────────────────────────────────────────────────────┘
 ```
 
 This is a layout guide, not a fixed pixel-perfect requirement. The implementation must adapt to terminal width and height.
