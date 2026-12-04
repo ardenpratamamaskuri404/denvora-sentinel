@@ -363,3 +363,21 @@ func TestExecuteMapsUnknownFlagToExitCode2(t *testing.T) {
 		t.Fatalf("expected exit code %d, got %d (err=%v)", ExitInvalidArgs, got, err)
 	}
 }
+
+func TestV10CLIContractFreeze(t *testing.T) {
+	root := NewRootCmd(RootOptions{})
+	expected := []string{
+		"version", "settings", "rules", "scan", "secrets", "audit-config",
+		"deps", "code", "git-history", "domain", "url",
+		"findings", "history", "report", "init",
+	}
+	registered := make(map[string]bool)
+	for _, sub := range root.Commands() {
+		registered[sub.Name()] = true
+	}
+	for _, name := range expected {
+		if !registered[name] {
+			t.Fatalf("v1.0 CLI contract missing expected subcommand %q", name)
+		}
+	}
+}
