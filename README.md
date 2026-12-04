@@ -9,15 +9,15 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg?style=flat-square" alt="License: Apache-2.0" /></a>
     <img src="https://img.shields.io/badge/Language-Go%201.24+-00ADD8.svg?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
     <img src="https://img.shields.io/badge/Interface-CLI%20%2B%20Bubble%20Tea%20TUI-111827.svg?style=flat-square" alt="CLI and TUI" />
-    <img src="https://img.shields.io/badge/Status-Phase%200%20%E2%80%94%20Foundation-orange.svg?style=flat-square" alt="Status: Phase 0" />
+    <img src="https://img.shields.io/badge/Status-v0.3%20Active%20Development-blue.svg?style=flat-square" alt="Status: v0.3 Active Development" />
   </p>
 </div>
 
 ---
 
-**Denvora Sentinel** (`dvs`) is an open-source, cross-platform application security toolkit designed to inspect local software repositories, surface risky configuration or dependency patterns, detect exposed secrets, and produce clear, explainable findings directly from the terminal.
+**Denvora Sentinel** (`dvs`) is an open-source, cross-platform cybersecurity toolkit designed to inspect local software repositories, surface risky configuration or dependency patterns, detect exposed secrets, and evaluate domain/URL safety across transparent defensive engines — directly from your terminal.
 
-> **Project Status:** **Phase 0 (Architecture & Foundation).** Capabilities described below represent the active engineering specification and phased release roadmap. Features are tracked milestone-by-milestone in [docs/ROADMAP.md](docs/ROADMAP.md) and audited in [docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md).
+> **Project Status:** **Active `v0.3` baseline on `main`** (`Phase 0`, `v0.1` CLI/TUI shell, `v0.2` Secret Scanner, and `v0.3` Configuration Auditor implemented). Upcoming milestones (`v0.4`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md) and audited in [docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md).
 
 ---
 
@@ -44,16 +44,17 @@ Read the full walkthrough in [docs/USAGE-AND-WORKFLOW.md](docs/USAGE-AND-WORKFLO
 
 ---
 
-## Planned Security Modules
+## Security Modules & Roadmap
 
-| Module | Purpose | Target Release | Priority |
+| Module | Purpose | Target Release | Status |
 |---|---|---:|---:|
-| **Secret Scanner** | Detect exposed tokens, API keys, and private key indicators in local files with strict redaction | `v0.2` | P0 |
-| **Security Reporter** | Versioned JSON, local HTML, and CI-ready SARIF 2.1.0 report exports | `v0.2` / `v0.6` / `v0.7` | P1 |
-| **Configuration Auditor** | Inspect `.env`, Docker/Compose, and app configs for risky security defaults | `v0.3` | P1 |
-| **Dependency Auditor** | Check manifests and lockfiles against security advisories with explicit `--offline` support | `v0.4` | P1 |
-| **Code Security Analyzer** | Scoped, fixture-tested pattern checks with clear heuristic confidence labels | `v0.5` | P2 |
-| **Log Analyzer** | Summarize security-relevant patterns in user-provided log files | Post-MVP | P2 |
+| **Secret Scanner** | Detect exposed tokens, API keys, and private key indicators in local files with strict redaction | `v0.2` | Implemented |
+| **Configuration Auditor** | Inspect `.env`, Docker/Compose, and app configs for risky security defaults | `v0.3` | Implemented |
+| **Dependency Auditor** | Check manifests and lockfiles against security advisories with explicit `--offline` support | `v0.4` | Planned |
+| **Domain & URL Safety Inspector** | Multi-engine domain/URL safety verdict (`SAFE`/`CAUTION`/`RISKY`) + passive tech stack fingerprinting | `v0.5` | Planned |
+| **Code & Git History Analyzer** | Scoped pattern checks with heuristic confidence labels plus Git commit-history leak scanning | `v0.6` | Planned |
+| **Reporting, History & Policy** | JSON `1.0.0` (active), pure-Go SQLite history, local HTML, SARIF 2.1.0, `--fail-on` CI gates | `v0.2` / `v0.7` | Partial |
+| **Cybersecurity Suite Expansion** | AST SAST & SBOM (`v1.5`), IaC/Cloud CSPM (`v2.0`), Host Hardening/YARA/Logs (`v2.5`), Plugin SDK (`v3.0`) | `v1.5`–`v3.0` | Long-term |
 
 ---
 
@@ -80,10 +81,14 @@ dvs secrets . --format json --output ./sentinel-report.json
 # Audit risky application configuration files
 dvs audit-config ./deploy
 
-# Inspect dependencies (offline or explicit advisory lookup)
+# Inspect dependencies (offline or explicit advisory lookup, v0.4)
 dvs deps . --offline
 
-# Export a saved scan report
+# Assess domain / URL safety and passive tech stack engines (v0.5)
+dvs domain example.com
+dvs url https://example.com/login --offline
+
+# Export a saved scan report (v0.6/v0.7; use scan --format json today)
 dvs report --scan-id <id> --format html --output ./sentinel-report.html
 ```
 
@@ -97,16 +102,17 @@ Denvora Sentinel follows a disciplined, milestone-driven release strategy where 
 
 | Phase | Milestone | Focus |
 |---|---|---|
-| **Phase 0** | Foundation *(Current)* | Brand consistency, Apache-2.0 governance, repo audit, Go module skeleton, `dvs version`, CI pipeline |
-| **v0.1** | CLI & TUI Shell | Cobra command tree, shared `internal/app` core interfaces, responsive Bubble Tea TUI shell |
-| **v0.2** | Secret Scanner | Safe local walker, binary/size/symlink guards, RE2 rules, redaction pipeline, JSON schema v1 |
-| **v0.3** | Configuration Auditor | Narrowly scoped config checks with contextual remediation and fixture suites |
+| **Phase 0** | Foundation *(Done)* | Brand consistency, Apache-2.0 governance, repo audit, Go module skeleton, `dvs version`, CI pipeline |
+| **v0.1** | CLI & TUI Shell *(Done)* | Cobra command tree, shared `internal/app` core interfaces, responsive Bubble Tea TUI shell |
+| **v0.2** | Secret Scanner *(Done)* | Safe local walker, binary/size/symlink guards, RE2 rules, redaction pipeline, JSON schema v1 |
+| **v0.3** | Configuration Auditor *(Done)* | Narrowly scoped Docker/Compose/`.env`/app config checks with contextual remediation & fixtures |
 | **v0.4** | Dependency Auditor | Manifest/lockfile parsing, explicit online/offline advisory resolution & freshness metadata |
-| **v0.5** | Code Security Analyzer | Scoped language rules with strict false-positive testing and heuristic labeling |
-| **v0.6** | History & HTML Reports | Pure-Go SQLite sanitized scan history, self-contained HTML reports, TUI history/detail views |
-| **v0.7** | CI/CD & Policy Gates | SARIF 2.1.0 export, `--fail-on <severity>` exit gates, `dvs history clear`, `dvs init` |
+| **v0.5** | Domain & URL Safety | Multi-engine domain/URL safety check (`Lexical`, `DNS`, `RDAP`, `TLS`, `HTTP`, `Tech Fingerprint`) |
+| **v0.6** | Code & Git History | Scoped language rules with heuristic labeling + `dvs git-history` commit leak scanning |
+| **v0.7** | History, HTML & SARIF | Pure-Go SQLite history, HTML reports, SARIF 2.1.0, `--fail-on` CI gates, `dvs init` |
 | **v0.8** | Release Candidate | Large-repo benchmarks, multi-size TUI verification, cross-platform release builds, threat review |
-| **v1.0** | Stable Release | Frozen CLI/report contracts, verified release binaries, changelog, and public release notes |
+| **v1.0** | Stable Core Release | Frozen CLI/report contracts, signed release binaries, changelog, and public release notes |
+| **v1.5–v3.0** | Long-Term Cybersecurity Suite | AST SAST & SBOM (`v1.5`), IaC/Container/Cloud (`v2.0`), Host Hardening/YARA/Logs (`v2.5`), Plugin SDK (`v3.0`) |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md) for full acceptance criteria and technical details.
 

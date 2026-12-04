@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - GitHub governance templates (`.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`, `.github/dependabot.yml`), `.gitignore`, and `.gitattributes`.
 
 ### Changed
+- Expanded product roadmap (`docs/ROADMAP.md`, `docs/PRD.md`, `docs/CLI-SPECIFICATION.md`, `docs/SECURITY-RULES.md`, `docs/THREAT-MODEL.md`) to include `v0.5` **Domain & URL Safety Multi-Engine Inspector** (`dvs domain` / `dvs url` with SSRF redirect guards and passive tech fingerprinting) and long-term cybersecurity suite phases (`v1.5` Deep AppSec/SBOM, `v2.0` IaC/Cloud, `v2.5` Host Hardening/YARA/Log Forensics, `v3.0` Plugin SDK & Compliance Mapping).
 - Aligned repository licensing to **Apache License 2.0** across `LICENSE`, `README.md`, and `CONTRIBUTING.md`.
 - Overhauled `README.md` for international distribution and phased release clarity.
 - Froze baseline specifications across `docs/PRD.md`, `docs/CLI-SPECIFICATION.md`, `docs/SYSTEM-ARCHITECTURE.md`, `docs/SECURITY-RULES.md`, and `docs/TUI-DESIGN.md` (including `dvs audit-config` rename, `--fail-on`, `dvs history clear`, JSON v1 schema, pure-Go `modernc.org/sqlite`, RE2/symlink/binary guards, redaction spec, and MVP secret rules).

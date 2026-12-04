@@ -68,10 +68,14 @@ dvs audit-config ./deploy --format text
 # 6. Check dependencies offline or with explicit advisory lookup (v0.4)
 dvs deps . --offline
 
-# 7. CI/CD policy gate with SARIF upload (v0.7)
+# 7. Assess whether a domain or URL is safe to open + inspect tech engines (v0.5)
+dvs domain example.com
+dvs url https://example.com/login --offline
+
+# 8. CI/CD policy gate with SARIF upload (v0.7)
 dvs scan . --format sarif --output ./sentinel.sarif --fail-on high --no-history
 
-# 8. Clear local scan history (v0.6 / v0.7)
+# 9. Clear local scan history (v0.7)
 dvs history clear --before 30d
 ```
 

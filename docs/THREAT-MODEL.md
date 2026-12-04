@@ -23,6 +23,7 @@ Because Denvora Sentinel inspects untrusted local repositories—often containin
 | **Scanned Repository Files** | File paths, symlinks, file contents, `.dvsignore`, inline `# dvs:ignore` | **Untrusted** |
 | **User / CI CLI Input** | Flags, target paths, `.dvs.yaml` | **Semi-trusted** (validate strictly; fail fast with exit `2`) |
 | **OSV / Advisory API (`v0.4+`)** | Remote JSON vulnerability feeds (only when online mode is active) | **Untrusted** (strict schema validation + TLS + timeouts) |
+| **Domain / URL Safety Target (`v0.5+`)** | User-supplied domain/URL, DNS/RDAP/TLS/HTTP responses, redirects | **Untrusted** (SSRF private-IP block, no JS/payload execution, response size cap) |
 | **Local SQLite History (`v0.6+`)** | Sanitized scan metadata and redacted findings | **Protected local user data** (restrictive file permissions `0600`) |
 
 ---
@@ -39,6 +40,7 @@ Because Denvora Sentinel inspects untrusted local repositories—often containin
 | **TM-06** | **HTML report XSS (`v0.6`):** Malicious path names or descriptions execute JavaScript in exported HTML reports. | Use Go `html/template` strict contextual auto-escaping, zero external script CDNs, and a restrictive Content-Security-Policy meta tag. | `v0.6` |
 | **TM-07** | **SQLite history data exposure (`v0.6`):** Local history file readable by other local users on shared hosts. | Create SQLite directory (`0700`) and database file (`0600`), store only sanitized data, and support `--no-history` plus `dvs history clear`. | `v0.6` |
 | **TM-08** | **Supply-chain / CI drift:** Vulnerable Go dependencies or tampered release binaries. | Enable Dependabot, run `govulncheck` + `golangci-lint` in CI on every PR, pin Go `1.24+`, and publish `SHA256SUMS` for release binaries. | `Phase 0` / `v0.8` |
+| **TM-09** | **SSRF & malicious redirect / payload hazard (`v0.5`):** Crafted URL redirects `dvs url` to localhost/private/metadata IPs or returns huge/malicious bodies. | Custom `net.Dialer` control function rejecting loopback, private (`RFC1918`), link-local (`169.254.0.0/16`), and multicast IPs; limit redirects (e.g. max 5 hops); cap header/HTML metadata reads (`<= 256 KiB`); zero JS execution. | `v0.5` |
 
 ---
 

@@ -35,11 +35,12 @@ Releases progress sequentially through the milestones defined in [ROADMAP.md](RO
 3. **v0.2.0:** Secret Scanner MVP (`RE2`, redaction pipeline, JSON v1, fixture suite).
 4. **v0.3.0:** Configuration Auditor (`dvs audit-config`).
 5. **v0.4.0:** Dependency Auditor (`dvs deps`, explicit `--offline` vs OSV lookup).
-6. **v0.5.0:** Code Security Analyzer (scoped heuristic patterns + false-positive fixtures).
-7. **v0.6.0:** Pure-Go SQLite history (`modernc.org/sqlite`) + accessible local HTML report export.
-8. **v0.7.0:** CI/CD integration (SARIF 2.1.0, `--fail-on`, `dvs history clear`, `dvs init`).
+6. **v0.5.0:** Domain & URL Safety Multi-Engine Inspector (`dvs domain`, `dvs url`).
+7. **v0.6.0:** Code Security Analyzer & Git History Scanner (`dvs git-history`).
+8. **v0.7.0:** Pure-Go SQLite history, HTML/SARIF 2.1.0 export, `--fail-on`, `dvs history clear`, `dvs init`.
 9. **v0.8.0-rc.1:** Release Candidate QA, large-repo benchmarks, multi-size TUI verification, threat model review.
-10. **v1.0.0:** Stable CLI & schema contract release.
+10. **v1.0.0:** Stable Core Release.
+11. **v1.5.0 → v3.0.0:** Deep AppSec/SBOM (`v1.5`), IaC/Container/Cloud CSPM (`v2.0`), Host Hardening/YARA/Log Forensics (`v2.5`), Plugin SDK & Compliance Mapping (`v3.0`).
 
 ---
 

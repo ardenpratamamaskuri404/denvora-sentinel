@@ -62,33 +62,39 @@
 
 **Exit criteria:** results distinguish vulnerable, not known vulnerable, and unavailable advisory data.
 
-## v0.5 — Code Security Analyzer
+## v0.5 — Domain & URL Safety Multi-Engine Inspector
 
-- [ ] Select a limited set of supported languages.
+- [ ] Add `dvs domain <domain>` and `dvs url <url>` commands plus TUI domain/URL inspection view.
+- [ ] Build modular inspection engines:
+  - Lexical & phishing heuristics (`--offline` capable: IDN homograph `xn--`, typosquatting similarity, suspicious URL structure).
+  - DNS & email authentication engine (`A`/`AAAA`/`MX`/`NS`/`TXT`, DNSSEC, `SPF`, `DMARC`).
+  - RDAP domain-age & registrar engine (flag newly registered high-risk domains).
+  - TLS/SSL certificate engine (expiry, SANs, issuer, weak TLS `1.0`/`1.1` detection).
+  - Safe HTTP headers, redirect chain & passive technology fingerprint engine (`Server`/CDN/framework clues without JS execution or payload downloads).
+- [ ] Enforce SSRF private-IP redirect guards, strict timeouts, and honest `SAFE` / `CAUTION` / `RISKY` verdict scoring.
+- [ ] Add fixture-driven offline/mocked tests for every engine.
+
+**Exit criteria:** users can assess whether a domain or URL is safe to open, inspect per-engine verdicts and passive tech stack clues, and run `--offline` lexical checks safely.
+
+## v0.6 — Code Security Analyzer & Git History
+
+- [ ] Select a limited set of supported languages (Go, JavaScript/TypeScript, Python).
 - [ ] Define pattern-based checks and confidence levels.
+- [ ] Add Git commit history & diff secret scanning (`dvs git-history`) plus optional pre-commit hook helper.
 - [ ] Add fixtures and known false-positive examples.
 - [ ] Clearly label heuristic results.
 
-**Exit criteria:** no rule claims exploitability from a weak pattern match alone.
+**Exit criteria:** no rule claims exploitability from a weak pattern match alone; historical commit leaks are flagged safely with redaction.
 
-## v0.6 — Reporting and history
+## v0.7 — Reporting, SQLite History, SARIF & Policy Gates
 
-- [ ] Finalize versioned JSON schema.
-- [ ] Add optional SQLite history.
-- [ ] Add scan detail and history views.
-- [ ] Add local HTML report export.
-- [ ] Add retention and clear-history controls.
+- [ ] Finalize versioned JSON schema (`1.0.0`) and add SARIF 2.1.0 output for GitHub Code Scanning.
+- [ ] Add optional pure-Go SQLite history (`modernc.org/sqlite`) with sanitized metadata only.
+- [ ] Add scan detail, history views, `dvs history clear`, and retention pruning.
+- [ ] Add accessible self-contained local HTML report export.
+- [ ] Add `dvs init` to scaffold `.dvs.yaml` and verify `--fail-on <severity>` exit gates across CI.
 
-**Exit criteria:** reports are sanitized, reproducible, and documented.
-
-## v0.7 — CI/CD, SARIF, and policy gates
-
-- [ ] Add SARIF 2.1.0 report output for GitHub Code Scanning and CI pipelines.
-- [ ] Implement configurable `--fail-on <severity>` threshold (exit code `3`).
-- [ ] Add `dvs history clear` and retention pruning commands.
-- [ ] Add `dvs init` to scaffold a project `.dvs.yaml` configuration.
-
-**Exit criteria:** CI pipelines can run `dvs` deterministically with reproducible SARIF/JSON output and documented exit codes.
+**Exit criteria:** reports are sanitized, reproducible, and CI-ready across JSON, HTML, and SARIF.
 
 ## v0.8 — Quality and release candidate
 
@@ -97,28 +103,45 @@
 - [ ] TUI tests across terminal sizes.
 - [ ] Documentation review.
 - [ ] Dependency and license review.
-- [ ] Threat model review.
+- [ ] Threat model review (including SSRF/redirect & local traversal controls).
 
 **Exit criteria:** known limitations and supported environments are documented.
 
-## v1.0 — Stable release
+## v1.0 — Stable core release
 
-- [ ] Stable CLI contract.
-- [ ] Stable report schema.
-- [ ] Installation instructions and release binaries.
-- [ ] Security policy and contribution guide.
+- [ ] Stable CLI contract (`scan`, `secrets`, `audit-config`, `deps`, `domain`, `url`, `report`, `history`, `rules`, `init`).
+- [ ] Stable report schema (`JSON`, `HTML`, `SARIF`).
+- [ ] Installation instructions and signed release binaries.
+- [ ] Security policy, code of conduct, and contribution guide.
 - [ ] Changelog and versioning process.
 - [ ] Public release notes.
 
-**Exit criteria:** users can install, run, interpret, and reproduce documented checks.
+**Exit criteria:** users can install, run, interpret, and reproduce documented local and domain-safety checks.
 
-## Long-term possibilities
+---
 
-Consider only after v1.0:
-- Optional Python analysis worker for a concrete use case.
-- Additional language-specific rules.
-- Editor or CI integrations.
-- More report formats.
-- Plugin interfaces for trusted third-party scanners.
+## Long-term Cybersecurity Suite (`v1.5` → `v3.0`)
 
-Do not add a feature merely because it looks impressive in a dashboard. It must solve a defined user problem and meet the safety and quality requirements.
+Planned major expansions built modularly on top of the `v1.0` core (tracked in [GitHub Project #2](https://github.com/users/ardenpratamamaskuri404/projects/2)):
+
+### v1.5 — Deep AppSec, SBOM & Threat-Intel Feeds
+- [ ] AST-based SAST taint/dataflow checks (Tree-sitter / Go AST) for SQLi, XSS, SSRF, and Command Injection.
+- [ ] SBOM generation (`CycloneDX` and `SPDX`) plus dependency license compliance checks.
+- [ ] Opt-in multi-engine threat-intelligence integrations (URLhaus, OpenPhish, BYOK VirusTotal) for `dvs domain` / `dvs url`.
+
+### v2.0 — Infrastructure, IaC & Authorized Cloud Posture
+- [ ] IaC scanner (`dvs iac`): Terraform (`.tf`), Kubernetes/Helm, and GitHub Actions workflow security audit.
+- [ ] Container tarball/image layer inspection (`dvs container`).
+- [ ] Read-only authorized cloud posture checks (`dvs cloud` for AWS, GCP, Cloudflare).
+
+### v2.5 — Blue-Team Host Hardening, YARA & Log Forensics
+- [ ] Local host hardening audit (`dvs host`: SSH config, listening ports, firewall state, sensitive file permissions).
+- [ ] YARA & webshell/backdoor triage scanner (`dvs yara`).
+- [ ] Log forensics & IoC hunter (`dvs logs` for Nginx, Apache, Auth/Syslog, CloudTrail).
+
+### v3.0 — Plugin SDK, Compliance & Optional AI/Python Worker
+- [ ] Open plugin SDK (custom YAML, YARA, OPA/Rego policies, and gRPC/JSON external workers including optional Python ML/DFIR worker).
+- [ ] Compliance framework mapping (`OWASP Top 10`, `CWE`, `CIS Benchmark`, `SOC 2` evidence views).
+- [ ] Executive multi-module posture summary reports.
+
+Do not add a feature merely because it looks impressive in a dashboard. Every module must solve a defined defensive cybersecurity problem and uphold Sentinel's safety, redaction, and honesty guarantees.
