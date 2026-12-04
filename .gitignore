@@ -1,0 +1,38 @@
+# Go build & test artifacts
+/bin/
+/dist/
+/dvs
+/dvs.exe
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Local SQLite databases & scan outputs
+*.db
+*.sqlite
+*.sqlite3
+sentinel-report.json
+sentinel-report.html
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Scratch & temporary files
+*.tmp
+*.bak
+.env
+.env.*
+!.env.example

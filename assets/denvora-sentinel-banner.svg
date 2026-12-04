@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2172 724" width="2172" height="724" role="img" aria-label="Denvora Sentinel — Inspect. Understand. Secure.">
+  <defs>
+    <radialGradient id="emblemGlow" cx="22.5%" cy="50%" r="26%">
+      <stop offset="0%" stop-color="#14181F"/>
+      <stop offset="58%" stop-color="#07080B"/>
+      <stop offset="100%" stop-color="#000000"/>
+    </radialGradient>
+    <linearGradient id="dUpper" x1="0%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#F1F3F6"/>
+      <stop offset="100%" stop-color="#DCE0E6"/>
+    </linearGradient>
+    <linearGradient id="dLower" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CACFD6"/>
+      <stop offset="100%" stop-color="#9299A5"/>
+    </linearGradient>
+    <linearGradient id="orbitTop" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9CA3AF" stop-opacity="0.1"/>
+      <stop offset="52%" stop-color="#F3F4F6" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="orbitBottom" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9CA3AF" stop-opacity="0.1"/>
+      <stop offset="52%" stop-color="#D1D5DB" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="dividerGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="18%" stop-color="#D4D8DF" stop-opacity="0.92"/>
+      <stop offset="82%" stop-color="#D4D8DF" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="wordmarkGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="70%" stop-color="#EFF1F5"/>
+      <stop offset="100%" stop-color="#CFD5DE"/>
+    </linearGradient>
+    <linearGradient id="submarkGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EAECEF"/>
+      <stop offset="100%" stop-color="#B8C0CC"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Pure black background -->
+  <rect width="2172" height="724" fill="#000000"/>
+  <rect width="2172" height="724" fill="url(#emblemGlow)"/>
+
+  <!-- LEFT EMBLEM: Denvora D + Sentinel Orbital Perimeter -->
+  <g transform="translate(465, 362)">
+    <!-- Sentinel orbital arcs with clean breathing room -->
+    <path d="M -56,-236 C 64,-272 208,-204 256,-80 C 274,-32 277,18 266,62 C 262,16 251,-26 230,-68 C 178,-166 56,-222 -56,-236 Z" fill="url(#orbitTop)"/>
+    <path d="M 64,236 C -56,272 -206,204 -254,82 C -272,34 -277,-18 -268,-60 C -262,-14 -251,28 -228,70 C -176,168 -52,222 64,236 Z" fill="url(#orbitBottom)"/>
+
+    <!-- Official Denvora Geometric "D" Mark (centered at 0,0, scaled 3.65x) -->
+    <g transform="translate(-182.5, -182.5) scale(3.65)">
+      <path d="M 16,19 L 22,13 L 54,13 A 30,30 0 0,1 84,43 L 84,45.5 L 67.5,45.5 L 67.5,43 A 13.5,13.5 0 0,0 54,29.5 L 32.5,29.5 L 32.5,53.5 L 16,70 Z" fill="url(#dUpper)"/>
+      <path d="M 67.5,54.5 L 84,54.5 L 84,57 A 30,30 0 0,1 54,87 L 20,87 Q 16,87 16,83 L 16,78.5 L 24,70.5 L 54,70.5 A 13.5,13.5 0 0,0 67.5,57 Z" fill="url(#dLower)"/>
+      <path d="M 48,38 Q 50.3,47.7 60,50 Q 50.3,52.3 48,62 Q 45.7,52.3 36,50 Q 45.7,47.7 48,38 Z" fill="#FFFFFF"/>
+    </g>
+  </g>
+
+  <!-- VERTICAL DIVIDER -->
+  <rect x="786" y="136" width="4" height="452" rx="2" fill="url(#dividerGrad)"/>
+
+  <!-- RIGHT TYPOGRAPHY LOCKUP -->
+  <g transform="translate(886, 0)">
+    <!-- "DENVORA" custom wide geometric vector wordmark (width: 1026.7px, y: 184..294) -->
+    <g transform="translate(0, 184) scale(1.38)" fill="url(#wordmarkGrad)">
+      <!-- D (x: 0..88) -->
+      <path fill-rule="evenodd" d="M 0,0 L 62,0 Q 88,0 88,26 L 88,54 Q 88,80 62,80 L 0,80 Z M 16,14 L 16,66 L 59,66 Q 72,66 72,53 L 72,27 Q 72,14 59,14 Z"/>
+      <!-- E (x: 108..194) -->
+      <path d="M 108,20 Q 108,0 128,0 L 194,0 L 194,14 L 130,14 Q 124,14 124,20 L 124,33 L 186,33 L 186,47 L 124,47 L 124,60 Q 124,66 130,66 L 194,66 L 194,80 L 128,80 Q 108,80 108,60 Z"/>
+      <!-- N (x: 214..304) -->
+      <path d="M 214,80 L 214,10 Q 214,0 225,0 L 231,0 Q 237,0 241,6 L 288,58 L 288,0 L 304,0 L 304,70 Q 304,80 293,80 L 287,80 Q 281,80 277,74 L 230,22 L 230,80 Z"/>
+      <!-- V (x: 322..416) -->
+      <path d="M 322,0 L 339,0 L 369,62 L 399,0 L 416,0 L 378,74 Q 375,80 369,80 Q 363,80 360,74 Z"/>
+      <!-- O (x: 432..524) -->
+      <path fill-rule="evenodd" d="M 456,0 L 500,0 Q 524,0 524,24 L 524,56 Q 524,80 500,80 L 456,80 Q 432,80 432,56 L 432,24 Q 432,0 456,0 Z M 458,14 Q 448,14 448,24 L 448,56 Q 448,66 458,66 L 498,66 Q 508,66 508,56 L 508,24 Q 508,14 498,14 Z"/>
+      <!-- R (x: 544..634) -->
+      <path d="M 544,80 L 544,0 L 608,0 Q 632,0 632,22 L 632,27 Q 632,48 608,48 L 560,48 L 560,80 Z M 560,14 L 560,34 L 606,34 Q 616,34 616,24.5 Q 616,14 606,14 Z M 593,48 L 611,48 L 635,80 L 616,80 Z"/>
+      <!-- A (chevron barless, x: 650..744) -->
+      <path d="M 650,80 L 688,6 Q 691,0 697,0 Q 703,0 706,6 L 744,80 L 727,80 L 697,19 L 667,80 Z"/>
+    </g>
+
+    <!-- "S E N T I N E L" wide-tracked sub-brand spanning evenly under DENVORA -->
+    <text x="546" y="394" text-anchor="middle" fill="url(#submarkGrad)" font-family="'Bahnschrift', 'Segoe UI', Arial, sans-serif" font-size="64" font-weight="600" letter-spacing="88">SENTINEL</text>
+
+    <!-- Tagline -->
+    <text x="513" y="492" text-anchor="middle" fill="#A6AEBA" font-family="'Segoe UI', 'Bahnschrift', Arial, sans-serif" font-size="40" font-style="italic" font-weight="300" letter-spacing="5">Inspect. Understand. Secure.</text>
+  </g>
+</svg>

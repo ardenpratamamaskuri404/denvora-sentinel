@@ -1,0 +1,24 @@
+name: Feature Request
+description: Propose a new capability or enhancement aligned with Denvora Sentinel's defensive scope
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: What developer or defensive security problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the proposed CLI command, TUI view, or scanner behavior.
+    validations:
+      required: true
+  - type: input
+    id: milestone
+    attributes:
+      label: Target Milestone
+      placeholder: "e.g. Phase 0 / v0.2 / v0.3 / Post-v1.0"
