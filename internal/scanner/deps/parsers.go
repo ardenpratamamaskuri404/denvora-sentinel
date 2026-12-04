@@ -91,7 +91,7 @@ func parseGoMod(fe engine.FileEntry) ([]Dependency, []findings.Diagnostic, error
 			}
 			fields := strings.Fields(line)
 			if len(fields) >= 2 {
-				ver := strings.TrimPrefix(fields[1], "v")
+				ver := normalizeGoModVersion(fields[1])
 				deps = append(deps, Dependency{
 					Ecosystem: EcosystemGo,
 					Name:      fields[0],
@@ -111,7 +111,7 @@ func parseGoMod(fe engine.FileEntry) ([]Dependency, []findings.Diagnostic, error
 			rest := strings.TrimSpace(strings.TrimPrefix(line, "require "))
 			fields := strings.Fields(rest)
 			if len(fields) >= 2 {
-				ver := strings.TrimPrefix(fields[1], "v")
+				ver := normalizeGoModVersion(fields[1])
 				deps = append(deps, Dependency{
 					Ecosystem: EcosystemGo,
 					Name:      fields[0],
@@ -123,6 +123,12 @@ func parseGoMod(fe engine.FileEntry) ([]Dependency, []findings.Diagnostic, error
 		}
 	}
 	return deps, nil, sc.Err()
+}
+
+func normalizeGoModVersion(raw string) string {
+	v := strings.TrimPrefix(strings.TrimSpace(raw), "v")
+	v = strings.TrimSuffix(v, "+incompatible")
+	return v
 }
 
 type packageLockJSON struct {
