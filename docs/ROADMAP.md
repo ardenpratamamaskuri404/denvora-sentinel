@@ -13,11 +13,11 @@
 - [x] Confirm product name (`Denvora Sentinel`), command name (`dvs`), and license (`Apache-2.0` + `NOTICE`).
 - [x] Establish consistent brand assets (`assets/denvora-sentinel-*`), `CODE_OF_CONDUCT.md`, and Git PR/commit rules.
 - [x] Freeze baseline specs (`PRD`, `CLI-SPECIFICATION`, `CONFIG-SCHEMA`, `SYSTEM-ARCHITECTURE`, `SECURITY-RULES`, `TUI-DESIGN`, `USAGE-AND-WORKFLOW`, `RELEASE-PROCESS`, `THREAT-MODEL`).
-- [ ] Create Go module (`go.mod`) and project skeleton (`cmd/dvs/main.go`).
-- [ ] Add linting, formatting, and cross-platform CI test workflow.
-- [ ] Add configuration loading (`.dvs.yaml` / env) and validation.
-- [ ] Implement `dvs version` and `dvs --help`.
-- [ ] Document build and local development steps.
+- [x] Create Go module (`go.mod`) and project skeleton (`cmd/dvs/main.go`).
+- [x] Add linting, formatting, and cross-platform CI test workflow (`.github/workflows/ci.yml`, `codeql.yml`, `.golangci.yml`).
+- [x] Add configuration loading (`.dvs.yaml` / env) and validation (`internal/config`).
+- [x] Implement `dvs version`, `dvs settings`, and `dvs --help`.
+- [x] Document build and local development steps.
 
 **Exit criteria:** a clean cross-platform CLI skeleton builds and its tests pass.
 

@@ -22,7 +22,7 @@ However, **no Go source code, build tooling, tests, or CI workflows exist yet**,
 |---|---|---|---|
 | **GOV-01** | **License conflict:** Remote `origin/main` (`3b6233b`) contained Apache License 2.0, while local `LICENSE` was MIT and `README.md` still had an MIT placeholder notice. | Legal ambiguity for contributors and distribution. | Standardized on **Apache License 2.0** (`LICENSE` synced with `origin/main`, `README.md` and `CONTRIBUTING.md` updated). |
 | **GOV-02** | **No local `.git` or branch protection hygiene:** Workspace lacked `.git`, `.gitignore`, `.gitattributes`, and documented PR/commit rules. | Risk of committing directly to `main`, OS line-ending churn, or accidentally committing binaries/databases. | Initialized Git with `main` untouched at `origin/main`; added `.gitignore` and `.gitattributes`; codified PR-only `main` merges, atomic commits, and English-first standard in `CONTRIBUTING.md` and `docs/DEVELOPMENT-PLAN.md`. |
-| **GOV-03** | **GitHub branch protection & security features:** `main` currently has `protection.enabled: false` on GitHub; private reporting and Dependabot alerts were disabled. | Unprotected `main` allows accidental direct pushes; reporters need a verified private channel. | **Partially resolved:** Enabled GitHub **Private vulnerability reporting**, **Dependabot alerts**, and **Dependabot security updates** via API; added `.github/dependabot.yml` and PR/issue templates. **Remaining:** Enable Branch Protection on `main` (require Pull Requests) in GitHub Settings. |
+| **GOV-03** | **GitHub branch protection & security features:** `main` lacked branch protection; private reporting and Dependabot alerts were disabled. | Unprotected `main` allows accidental direct pushes; reporters need a verified private channel. | **Resolved:** Enabled GitHub **Private vulnerability reporting**, **Dependabot alerts**, **Dependabot security updates**, and active **`Protect main (PR-only)`** ruleset (`28718422`); added `.github/dependabot.yml`, `CODE_OF_CONDUCT.md`, `NOTICE`, and PR/issue templates. |
 
 ### B. Brand & visual assets (Resolved on `feat/release-roadmap`)
 
@@ -57,7 +57,7 @@ However, **no Go source code, build tooling, tests, or CI workflows exist yet**,
 | **SEC-02** | **Symlink escape & loop protection:** Traversal must stay inside canonical scan root. | **Specified** in `SYSTEM-ARCHITECTURE.md` & `SECURITY-RULES.md`: `filepath.EvalSymlinks`, skip symlinks by default (`SKIPPED_SYMLINK`). |
 | **SEC-03** | **Binary & large-file DoS guards:** Prevent unbounded memory reads. | **Specified** in `SYSTEM-ARCHITECTURE.md` & `CONFIG-SCHEMA.md`: `2 MiB` default cap, `8 KiB` null-byte binary check. |
 | **SEC-04** | **Deterministic, secret-free Finding IDs:** Stable IDs without raw secrets. | **Specified** in `SYSTEM-ARCHITECTURE.md`: truncated SHA-256 of rule/path/line/redacted fingerprint, plus redaction spec in `SECURITY-RULES.md`. |
-| **SEC-05** | **CI supply-chain & security scanning:** No Go CI workflow exists yet. | **Open (Phase 0 code task):** Add GitHub Actions running `gofmt`, `go vet`, `go test -race ./...`, `golangci-lint`, `govulncheck`, and `gosec` when `go.mod` lands. |
+| **SEC-05** | **CI supply-chain & security scanning:** Automated Go CI & security workflows. | **Resolved in Phase 0:** Added `.github/workflows/ci.yml` (`go test`, `gofmt`, `go vet`, `golangci-lint` + `gosec`, `govulncheck`, cross-platform builds), `.github/workflows/codeql.yml`, and `gomod` Dependabot monitoring. |
 
 ---
 
