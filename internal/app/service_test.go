@@ -115,6 +115,43 @@ func TestLocalServiceRunsCodeModule(t *testing.T) {
 	}
 }
 
+func TestLocalServicePersistsAndQueriesHistory(t *testing.T) {
+	t.Setenv("DVS_DB_PATH", filepath.Join(t.TempDir(), "sentinel-test.db"))
+
+	sampleDir := filepath.Join("..", "..", "testdata", "sample-secrets")
+	svc, err := NewLocalService(sampleDir, config.Result{Config: config.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := svc.StartScan(context.Background(), ScanRequest{
+		Target:  sampleDir,
+		Modules: []string{"secrets"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	scans, err := svc.History(context.Background(), 10)
+	if err != nil || len(scans) != 1 || scans[0].ID != rep.Scan.ID {
+		t.Fatalf("expected 1 persisted scan %s, got %+v (err=%v)", rep.Scan.ID, scans, err)
+	}
+
+	gotFindings, err := svc.Findings(context.Background(), rep.Scan.ID, "", 10)
+	if err != nil || len(gotFindings) != 2 {
+		t.Fatalf("expected 2 persisted findings, got %+v (err=%v)", gotFindings, err)
+	}
+
+	loadedRep, err := svc.GetReport(context.Background(), rep.Scan.ID)
+	if err != nil || loadedRep.Scan.ID != rep.Scan.ID {
+		t.Fatalf("expected GetReport %s, got %+v (err=%v)", rep.Scan.ID, loadedRep, err)
+	}
+
+	cleared, err := svc.ClearHistory(context.Background(), 0)
+	if err != nil || cleared != 1 {
+		t.Fatalf("expected 1 cleared scan, got %d (err=%v)", cleared, err)
+	}
+}
+
 func TestPreviewServiceMarksSampleDataAndDoesNotFabricateScans(t *testing.T) {
 	svc := NewPreviewService(".", config.Result{Config: config.Default()})
 
