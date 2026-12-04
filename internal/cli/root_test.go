@@ -135,7 +135,7 @@ func TestRulesCommandTextAndJSON(t *testing.T) {
 
 func TestScanCleanAndSampleSecretsEndToEnd(t *testing.T) {
 	cleanDir := filepath.Join("..", "..", "testdata", "clean-project")
-	out, _, err := runTestCmd(t, RootOptions{}, "scan", cleanDir)
+	out, _, err := runTestCmd(t, RootOptions{}, "scan", cleanDir, "--offline")
 	if err != nil {
 		t.Fatalf("expected clean scan exit 0, got %v", err)
 	}
@@ -185,9 +185,29 @@ func TestScanMissingTargetAndPlannedCommands(t *testing.T) {
 		t.Fatalf("expected exit code %d for missing target, got %d (err=%v)", ExitUnavailable, got, err)
 	}
 
-	_, _, err = runTestCmd(t, RootOptions{}, "deps", ".")
-	if got := ExitCode(err); got != ExitScanIncomplete {
-		t.Fatalf("expected exit code %d for planned v0.4 command, got %d", ExitScanIncomplete, got)
+	_, _, err = runTestCmd(t, RootOptions{}, "findings")
+	if got := ExitCode(err); got != ExitUnavailable {
+		t.Fatalf("expected exit code %d for planned v0.7 command, got %d", ExitUnavailable, got)
+	}
+}
+
+func TestDepsCommandOfflineAndExitThreshold(t *testing.T) {
+	cleanDir := filepath.Join("..", "..", "testdata", "clean-project")
+	out, _, err := runTestCmd(t, RootOptions{}, "deps", cleanDir, "--offline")
+	if err != nil {
+		t.Fatalf("expected clean offline deps scan exit 0, got %v", err)
+	}
+	if !strings.Contains(out, "ADVISORY_DATA_UNAVAILABLE") {
+		t.Fatalf("expected advisory status notice in output:\n%s", out)
+	}
+
+	sampleDepsDir := filepath.Join("..", "..", "testdata", "sample-deps")
+	out, _, err = runTestCmd(t, RootOptions{}, "deps", sampleDepsDir, "--offline", "--format", "json", "--fail-on", "critical")
+	if got := ExitCode(err); got != ExitThreshold {
+		t.Fatalf("expected exit code %d when critical dep finding present, got %d (err=%v)", ExitThreshold, got, err)
+	}
+	if !strings.Contains(out, "DEP-GHSA-xvch-5gv4-984h") || !strings.Contains(out, "ADVISORY_DATA_UNAVAILABLE") {
+		t.Fatalf("unexpected deps JSON output:\n%s", out)
 	}
 }
 
