@@ -4,10 +4,11 @@ Thanks for your interest in Denvora Sentinel.
 
 ## Before contributing
 
-- Read the [README](README.md).
+- Read the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Read the [README](README.md) and [Usage Guide & System Workflow](docs/USAGE-AND-WORKFLOW.md).
 - Review the [Product Requirements](docs/PRD.md).
-- Follow the [System Architecture](docs/SYSTEM-ARCHITECTURE.md).
-- Read the [Security Rules](docs/SECURITY-RULES.md).
+- Follow the [System Architecture](docs/SYSTEM-ARCHITECTURE.md) and [Release Process](docs/RELEASE-PROCESS.md).
+- Read the [Security Rules](docs/SECURITY-RULES.md) and [Threat Model](docs/THREAT-MODEL.md).
 
 ## Repository rules
 
@@ -26,7 +27,12 @@ Thanks for your interest in Denvora Sentinel.
 
 ## License
 
-By contributing to Denvora Sentinel, you agree that your contributions will be licensed under the [Apache License 2.0](LICENSE).
+By contributing to Denvora Sentinel, you agree that your contributions will be licensed under the [Apache License 2.0](LICENSE) (see also [NOTICE](NOTICE)). New Go source files should include:
+
+```go
+// Copyright 2026 Denvora
+// SPDX-License-Identifier: Apache-2.0
+```
 
 ## Code expectations
 
