@@ -114,7 +114,7 @@ func TestCheckOrUpdateVerifiesDigestAndReplacesBinary(t *testing.T) {
 		targetName = "dvs.exe"
 	}
 	execPath := filepath.Join(t.TempDir(), targetName)
-	if err := os.WriteFile(execPath, []byte("old-1.0.0"), 0o755); err != nil {
+	if err := os.WriteFile(execPath, []byte("old-1.0.0"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -132,6 +132,7 @@ func TestCheckOrUpdateVerifiesDigestAndReplacesBinary(t *testing.T) {
 	if !updRes.Updated || !updRes.SHA256Verified {
 		t.Fatalf("expected updated=true and sha256_verified=true, got %+v", updRes)
 	}
+	// #nosec G304 -- execPath is constructed inside t.TempDir().
 	gotBytes, err := os.ReadFile(execPath)
 	if err != nil || !bytes.Equal(gotBytes, newPayload) {
 		t.Fatalf("expected replaced binary %q, got %q (err=%v)", newPayload, gotBytes, err)
@@ -164,7 +165,7 @@ func TestCheckOrUpdateRejectsChecksumMismatch(t *testing.T) {
 	defer srv.Close()
 
 	execPath := filepath.Join(t.TempDir(), "dvs")
-	if err := os.WriteFile(execPath, []byte("original"), 0o755); err != nil {
+	if err := os.WriteFile(execPath, []byte("original"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

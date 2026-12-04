@@ -52,9 +52,20 @@ func AnalyzeThreatIntel(ctx context.Context, target Target, cfg ThreatIntelConfi
 		}
 	}
 
+	parsedEndpoint, parseErr := url.Parse(endpoint)
+	if parseErr != nil || (parsedEndpoint.Scheme != "https" && parsedEndpoint.Scheme != "http") || parsedEndpoint.Host == "" {
+		return EngineResult{
+			Name:       EngineThreatIntel,
+			Status:     EngineUnavailable,
+			Summary:    "Invalid Threat-Intel endpoint URL configuration",
+			DurationMs: time.Since(start).Milliseconds(),
+		}, nil
+	}
+
 	form := url.Values{}
 	form.Set("host", target.Host)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	// #nosec G704 -- endpoint scheme/host validated above and network requests use NewSafeHTTPClient SSRF dialer.
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, parsedEndpoint.String(), strings.NewReader(form.Encode()))
 	if err != nil {
 		return EngineResult{
 			Name:       EngineThreatIntel,
@@ -66,6 +77,7 @@ func AnalyzeThreatIntel(ctx context.Context, target Target, cfg ThreatIntelConfi
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", "denvora-sentinel/1.5 passive-inspector")
 
+	// #nosec G704 -- client enforces SSRF public-IP validation via NewSafeHTTPClient.
 	resp, err := client.Do(req)
 	if err != nil {
 		return EngineResult{
