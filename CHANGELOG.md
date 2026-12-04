@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Future `v2.0`–`v3.0` cybersecurity suite expansions (IaC/CSPM, host hardening/YARA, plugin SDK — see [docs/ROADMAP.md](docs/ROADMAP.md)).
 
+## [1.5.2] - 2026-12-04
+
+### Security
+- **Cryptographic SLSA Provenance & Reproducible Releases ([.github/workflows/release.yml](.github/workflows/release.yml)):** Added Sigstore/OIDC `actions/attest-build-provenance` signing for all release archives, attached CycloneDX/SPDX SBOMs, and multi-arch `ghcr.io` container digests (`gh attestation verify` compatible). Switched release packaging to deterministic builds (`SOURCE_DATE_EPOCH`, `-trimpath -buildvcs=false`, normalized `tar`/`zip` mtimes) and enforced source-on-`main` ancestry checks (`git merge-base --is-ancestor`).
+- **CI Workflow, Docker & Tag Ruleset Hardening:** Pinned all GitHub Actions in `ci.yml`, `codeql.yml`, and `release.yml` to immutable 40-char commit SHAs (`persist-credentials: false`), pinned `Dockerfile` base images to exact SHA-256 digests (`golang:1.26-alpine`, `alpine:3.21`), restricted `release.yml` triggers strictly to `push: tags: ["v*.*.*"]`, and enabled repository tag protection ruleset on `refs/tags/v*`.
+- **Self-Updater Origin Locking ([internal/updater](internal/updater)):** Enforced `https://` scheme and official GitHub release host allowlist (including redirect verification) prior to downloading checksums or binaries.
+- **Documentation & Threat Model (`TM-10`):** Updated [SECURITY.md](SECURITY.md), [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md), [docs/RELEASE-PROCESS.md](docs/RELEASE-PROCESS.md), and [README.md](README.md) with binary/container provenance verification instructions and zero-trust source-build / sandboxed Docker commands.
+
 ## [1.5.1] - 2026-12-04
 
 ### Fixed

@@ -61,9 +61,9 @@ When a milestone's features are merged to `main` and ready for release:
    - Audit Apache-2.0 `LICENSE`, `NOTICE`, and third-party dependency license compatibility.
 3. **Open Pull Request `release/vX.Y` → `main`:**
    - Review diff, ensure all CI checks pass, and merge via PR.
-4. **Tag & Publish on GitHub Releases:**
-   - Tag the merged `main` commit (`git tag -a v0.1.0 -m "Release v0.1.0"`).
-   - Attach cross-platform binaries, `SHA256SUMS` checksum file, and release notes derived from `CHANGELOG.md`.
+4. **Tag & Publish with SLSA Provenance on GitHub Releases:**
+   - Tag the merged `main` commit (`git tag -a vX.Y.Z -m "Release vX.Y.Z"`). Release tags matching `refs/tags/v*` are protected against deletion and force-updates via repository ruleset.
+   - `.github/workflows/release.yml` validates that the tagged commit is an ancestor of `origin/main`, performs deterministic builds (`SOURCE_DATE_EPOCH`, `-trimpath -buildvcs=false`), generates CycloneDX/SPDX SBOMs + `SHA256SUMS`, signs SLSA build provenance attestations (`actions/attest-build-provenance`) for all archives and `ghcr.io` container digests, and publishes the release.
 
 ---
 

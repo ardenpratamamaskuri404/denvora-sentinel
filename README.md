@@ -9,7 +9,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg?style=flat-square" alt="License: Apache-2.0" /></a>
     <img src="https://img.shields.io/badge/Language-Go%201.26+-00ADD8.svg?style=flat-square&logo=go&logoColor=white" alt="Go 1.26+" />
     <img src="https://img.shields.io/badge/Interface-CLI%20%2B%20Bubble%20Tea%20TUI-111827.svg?style=flat-square" alt="CLI and TUI" />
-    <img src="https://img.shields.io/badge/Release-v1.5.1-brightgreen.svg?style=flat-square" alt="Release: v1.5.1" />
+    <img src="https://img.shields.io/badge/Release-v1.5.2-brightgreen.svg?style=flat-square" alt="Release: v1.5.2" />
   </p>
 </div>
 
@@ -17,7 +17,7 @@
 
 **Denvora Sentinel** (`dvs`) is an open-source, cross-platform cybersecurity toolkit designed to inspect local software repositories, detect exposed secrets, audit configurations and dependencies, perform Go AST SAST analysis, export CycloneDX/SPDX SBOMs, and evaluate domain/URL safety with Threat-Intel enrichment — directly from your terminal.
 
-> **Project Status:** **`v1.5.1` AppSec, SBOM & Threat-Intel Release** (`Phase 0` through `v1.5` complete — cross-platform CLI & Bubble Tea TUI with `dvs check`, `dvs sbom`, Go AST SAST, and verified self-update via `dvs update`). Long-term expansions (`v2.0`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Project Status:** **`v1.5.2` Hardened Supply-Chain & AppSec Release** (`Phase 0` through `v1.5.2` complete — SLSA build provenance attestations, deterministic release builds, monochrome TUI, `dvs check`, `dvs sbom`, Go AST SAST, and hardened `dvs update`). Long-term expansions (`v2.0`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
@@ -66,9 +66,10 @@ Read the full walkthrough in [docs/USAGE-AND-WORKFLOW.md](docs/USAGE-AND-WORKFLO
 Download the archive for your OS/architecture from [GitHub Releases](https://github.com/ardenpratamamaskuri404/denvora-sentinel/releases) (`linux/amd64`, `linux/arm64`, `windows/amd64`, `darwin/amd64`, `darwin/arm64`), verify checksums against `SHA256SUMS`, and add `dvs` to your `PATH`:
 
 ```bash
-# Linux / macOS checksum verification & install
+# Linux / macOS provenance & checksum verification & install
+gh attestation verify denvora-sentinel_1.5.2_linux_amd64.tar.gz --owner ardenpratamamaskuri404
 sha256sum -c SHA256SUMS --ignore-missing
-tar -xzf denvora-sentinel_1.5.1_linux_amd64.tar.gz
+tar -xzf denvora-sentinel_1.5.2_linux_amd64.tar.gz
 sudo mv dvs /usr/local/bin/dvs
 dvs version
 ```
@@ -76,29 +77,31 @@ dvs version
 On Windows PowerShell:
 
 ```powershell
-Get-FileHash .\denvora-sentinel_1.5.1_windows_amd64.zip -Algorithm SHA256
-Expand-Archive .\denvora-sentinel_1.5.1_windows_amd64.zip -DestinationPath D:\dvs
+gh attestation verify .\denvora-sentinel_1.5.2_windows_amd64.zip --owner ardenpratamamaskuri404
+Get-FileHash .\denvora-sentinel_1.5.2_windows_amd64.zip -Algorithm SHA256
+Expand-Archive .\denvora-sentinel_1.5.2_windows_amd64.zip -DestinationPath D:\dvs
 dvs.exe version
 ```
 
-Already installed from an earlier release (`v1.0.0+`)? Upgrade automatically with built-in SHA-256 checksum verification:
+Already installed from an earlier release (`v1.0.0+`)? Upgrade automatically with HTTPS origin locking & SHA-256 checksum verification:
 
 ```bash
 dvs update --check   # Check latest GitHub Release without installing
-dvs update           # Download, verify SHA256SUMS, and replace dvs binary atomically
+dvs update           # Verify HTTPS GitHub origin + SHA256SUMS and replace dvs binary atomically
 ```
 
 ### Option 2: Install via Go Toolchain (`Go 1.26+`, no CGO required)
 
 ```bash
-go install github.com/ardenpratamamaskuri404/denvora-sentinel/cmd/dvs@v1.5.1
+go install github.com/ardenpratamamaskuri404/denvora-sentinel/cmd/dvs@v1.5.2
 dvs version
 ```
 
 ### Option 3: Container Image (`ghcr.io` GitHub Packages)
 
 ```bash
-docker run --rm -v "$(pwd):/workspace:ro" ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.1 scan /workspace --no-history
+gh attestation verify oci://ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.2 --owner ardenpratamamaskuri404
+docker run --rm --network=none --read-only --cap-drop=ALL -v "$(pwd):/workspace:ro" ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.2 scan /workspace --no-history --offline
 ```
 
 ### Option 4: Build From Source
