@@ -43,9 +43,9 @@ dvs
 ```
 
 1. **Dashboard** shows target path, last scan timestamp, total findings by severity, and module readiness.
-2. Press `r` to start a local scan with live progress and `Esc` / `Ctrl+C` cancellation support.
+2. Press `r` to start a local scan or `d` to jump to the **Domain** tab and inspect a domain/URL verdict.
 3. Switch to **Findings** (`Tab` / arrow keys) to filter by severity/module/confidence, search with `/`, and press `Enter` to inspect redacted evidence and remediation steps.
-4. Open **Reports** to export sanitized `json`, `html`, or `sarif` artifacts, or **History** to review/clear past scans.
+4. Open **Reports** (`dvs report`) or **Domain** (`Tab`), and manage saved scans cleanly with `dvs history` / `dvs history clear --yes`.
 
 ### B. Direct CLI Mode (Fast Checks & Scripting)
 
@@ -75,8 +75,8 @@ dvs url https://example.com/login --offline
 # 8. CI/CD policy gate with SARIF upload (v0.7)
 dvs scan . --format sarif --output ./sentinel.sarif --fail-on high --no-history
 
-# 9. Clear local scan history (v0.7)
-dvs history clear --before 30d
+# 9. Clear local scan history (requires explicit --yes)
+dvs history clear --before 30d --yes
 ```
 
 ---
@@ -138,3 +138,18 @@ Denvora Sentinel is strictly a **defensive local inspection toolkit**. It intent
 - Upload your source code or project files to third-party servers.
 - Silently rewrite source files or rotate credentials on your behalf.
 - Claim that a zero-finding scan guarantees absolute security.
+
+---
+
+## 6. Supported Environments & Known Limitations
+
+### Supported Environments (`v0.8` Release Candidate)
+- **Operating Systems & Architectures:** Linux (`amd64`, `arm64`), Windows (`amd64`), and macOS (`amd64`, `arm64`) with zero CGO dependencies (`CGO_ENABLED=0`).
+- **Build Toolchain:** Go `1.26+` (`go.mod` `1.26.0`, pure-Go SQLite via `modernc.org/sqlite`).
+- **Optional External Runtime:** `git` executable in `PATH` is required only for `dvs git-history`. All other scanners, TUI, SQLite history, and HTML/SARIF exports work standalone offline.
+
+### Known Limitations
+- **Pattern-Based Code Analysis (`dvs code`):** Evaluates scoped RE2 AST-free heuristics for Go, JS/TS, and Python; `[Heuristic]` findings require manual data-flow verification to confirm exploitability.
+- **Advisory Coverage (`dvs deps`):** `--offline` relies on Sentinel's bundled `rules/advisories.yaml` snapshot (`ADVISORY_DATA_UNAVAILABLE` warning shown); full ecosystem lookups require network access to `api.osv.dev`.
+- **Domain & URL Safety (`dvs domain` / `dvs url`):** `--offline` runs lexical/homograph/typosquatting heuristics only; live DNS, RDAP, TLS, and HTTP passive probes require outbound internet access and strictly block private/loopback/link-local IPs (`TM-09`).
+- **Archive & Binary Contents:** Binary executables, symlinks, and files exceeding `scan.max_file_size_bytes` (`2 MiB` default) are skipped with explicit diagnostics rather than decompressed or parsed.
