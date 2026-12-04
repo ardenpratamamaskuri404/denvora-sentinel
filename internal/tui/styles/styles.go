@@ -13,23 +13,23 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Obsidian palette tokens aligned with docs/TUI-DESIGN.md.
+// Obsidian-platinum monochrome palette aligned with Denvora Sentinel brand identity.
 const (
 	ColorBackground  = "#0B0D10"
+	ColorDeepSurface = "#0E1117"
 	ColorSurface     = "#14181F"
-	ColorElevated    = "#1D232D"
+	ColorElevated    = "#1C222B"
 	ColorText        = "#ECEFF4"
-	ColorMuted       = "#949CA8"
+	ColorPlatinum    = "#F8FAFC"
 	ColorSilver      = "#C8CDD5"
+	ColorSteel       = "#7D8694"
+	ColorMuted       = "#949CA8"
+	ColorBorder      = "#2A313D"
 	ColorReady       = "#65D66E"
 	ColorCritical    = "#F05B5B"
 	ColorHigh        = "#F08A4B"
 	ColorMedium      = "#E6C45A"
 	ColorLow         = "#63A9E8"
-	ColorBorder      = "#2A313D"
-	ColorAccentGold  = "#F59E0B"
-	ColorAccentWarm  = "#FB923C"
-	ColorDeepSurface = "#0F131A"
 )
 
 // Theme holds all Lipgloss styles with NO_COLOR support.
@@ -93,23 +93,23 @@ func NewTheme(noColor bool) Theme {
 
 	return Theme{
 		NoColor:     false,
-		Header:      lipgloss.NewStyle().Background(lipgloss.Color(ColorDeepSurface)).Foreground(lipgloss.Color(ColorText)).Padding(0, 1),
-		Brand:       lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorAccentGold)),
-		LogoTop:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorMedium)),
-		LogoMid:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorAccentGold)),
-		LogoBot:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorAccentWarm)),
+		Header:      lipgloss.NewStyle().Background(lipgloss.Color(ColorDeepSurface)).Foreground(lipgloss.Color(ColorText)).BorderBottom(true).BorderStyle(lipgloss.NormalBorder()).BorderForeground(lipgloss.Color(ColorBorder)).Padding(0, 1),
+		Brand:       lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorPlatinum)),
+		LogoTop:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorPlatinum)),
+		LogoMid:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorSilver)),
+		LogoBot:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorSteel)),
 		Ready:       lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorReady)),
-		NavActive:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorText)).Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorAccentGold)).Background(lipgloss.Color(ColorElevated)).Padding(0, 1),
+		NavActive:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorPlatinum)).Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorSilver)).Background(lipgloss.Color(ColorElevated)).Padding(0, 1),
 		NavInactive: lipgloss.NewStyle().Foreground(lipgloss.Color(ColorMuted)).Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorBorder)).Padding(0, 1),
 		Panel:       lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorBorder)).Background(lipgloss.Color(ColorSurface)).Foreground(lipgloss.Color(ColorText)).Padding(0, 1),
 		PanelTitle:  lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorSilver)),
-		PromptBox:   lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorAccentGold)).Background(lipgloss.Color(ColorDeepSurface)).Foreground(lipgloss.Color(ColorText)).Padding(0, 1),
-		Banner:      lipgloss.NewStyle().Foreground(lipgloss.Color(ColorMedium)).Background(lipgloss.Color(ColorElevated)).Padding(0, 1),
+		PromptBox:   lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorSteel)).Background(lipgloss.Color(ColorDeepSurface)).Foreground(lipgloss.Color(ColorText)).Padding(0, 1),
+		Banner:      lipgloss.NewStyle().Foreground(lipgloss.Color(ColorSilver)).Background(lipgloss.Color(ColorElevated)).Padding(0, 1),
 		Muted:       lipgloss.NewStyle().Foreground(lipgloss.Color(ColorMuted)),
 		Text:        lipgloss.NewStyle().Foreground(lipgloss.Color(ColorText)),
-		SelectedRow: lipgloss.NewStyle().Bold(true).Background(lipgloss.Color(ColorElevated)).Foreground(lipgloss.Color(ColorAccentGold)),
+		SelectedRow: lipgloss.NewStyle().Bold(true).Background(lipgloss.Color(ColorElevated)).Foreground(lipgloss.Color(ColorPlatinum)),
 		Footer:      lipgloss.NewStyle().Foreground(lipgloss.Color(ColorMuted)).Background(lipgloss.Color(ColorDeepSurface)).Padding(0, 1),
-		Modal:       lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorAccentGold)).Background(lipgloss.Color(ColorElevated)).Foreground(lipgloss.Color(ColorText)).Padding(1, 2),
+		Modal:       lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(ColorSilver)).Background(lipgloss.Color(ColorElevated)).Foreground(lipgloss.Color(ColorText)).Padding(1, 2),
 		SevCritical: lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorCritical)),
 		SevHigh:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorHigh)),
 		SevMedium:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(ColorMedium)),

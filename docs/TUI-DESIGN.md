@@ -37,25 +37,24 @@ Use color semantically. Do not color every heading green; reserve `#65D66E` for 
 ## 3. Layout concept
 
 ```text
-Welcome to
-██████╗ ███████╗███╗   ██╗██╗   ██╗ ██████╗ ██████╗  █████╗    CLI v1.5.0  ● READY
-██╔══██╗██╔════╝████╗  ██║██║   ██║██╔═══██╗██╔══██╗██╔══██╗   Target:  ./sample-app
-██████╔╝███████╗██║ ╚████║ ╚████╔╝ ╚██████╔╝██║  ██║██║  ██║   Scans:   12 | Findings: 24
-╚═════╝ ╚══════╝╚═╝  ╚═══╝  ╚═══╝   ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝   Modules: [██████████] 100%
+ ▄▀▀█▄  │  ████▄  █████ ███  ██ ██   ██  ████  █████▄   █████    CLI v1.5.1  ● READY
+ █  ◆ █ │  ██  ██ ██▄▄  ████ ██ ██   ██ ██  ██ ██▄▄██▀ ██▄▄▄██   Target:  ./sample-app
+ ▀▄▄█▀  │  ████▀  ██▄▄▄ ██ ████  ▀███▀   ████  ██  ██  ██   ██   Scans:   12 | Findings: 24
+        │  S  E  N  T  I  N  E  L   ·  Inspect. Understand. Secure.  Mods: [████████] 100%
 
 [● 1 Dashboard] [○ 2 Findings] [○ 3 Scans] [○ 4 Domain] [○ 5 Modules] [○ 6 Reports] [○ 7 Settings]
-┌──────────────────────┬──────────────────────┬───────────────┐
-│  SCAN OVERVIEW       │  SEVERITY            │  MODULES      │
-│  Scans:    12        │  [CRIT] 1            │  secrets      │
-│  Findings: 24        │  [HIGH] 3            │  audit-config │
-│  Files:    420       │  [MED]  7            │  code (AST)   │
-└──────────────────────┴──────────────────────┴───────────────┘
-│  RECENT SCANS                                                │
-│  COMMAND GUIDE & SCOPE WARNING (only scan authorized targets)│
-├──────────────────────────────────────────────────────────────┤
-│  Quick Input > Press d Domain/URL | s Scan | / Search        │
-│  1-7 Tabs | s Scan | d Domain | / Search | ? Help | q Quit   │
-└──────────────────────────────────────────────────────────────┘
+╭─────────────────────╮ ╭─────────────────────╮ ╭─────────────────────╮
+│  SCAN OVERVIEW      │ │  SEVERITY           │ │  MODULES            │
+│  Scans:    12       │ │  [CRIT] 1           │ │  secrets     ACTIVE │
+│  Findings: 24       │ │  [HIGH] 3           │ │  audit-cfg   ACTIVE │
+│  Files:    420      │ │  [MED]  7           │ │  code        ACTIVE │
+╰─────────────────────╯ ╰─────────────────────╯ ╰─────────────────────╯
+│  RECENT SCANS                                                       │
+│  COMMAND GUIDE & SCOPE WARNING (only scan authorized targets)       │
+├─────────────────────────────────────────────────────────────────────┤
+│  Quick Input > Press d domain/URL | s scan | / search | ? scope     │
+│  1-7 Tabs | s Scan | d Domain | / Search | ? Help | q Quit          │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
 This is a layout guide, not a fixed pixel-perfect requirement. The implementation must adapt to terminal width and height.
