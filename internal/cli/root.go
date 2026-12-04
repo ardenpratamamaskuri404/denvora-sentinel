@@ -8,18 +8,25 @@ import (
 	"io"
 	"os"
 
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/app"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/config"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/tui/model"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/version"
+	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
 )
 
-// RootOptions allows tests to inject I/O streams and environment lookups cleanly.
+// RootOptions allows tests to inject I/O streams, TTY detection, and env lookups.
 type RootOptions struct {
+	In             io.Reader
 	Out            io.Writer
 	Err            io.Writer
 	WorkDir        string
 	UserConfigPath string
 	EnvLookup      func(string) (string, bool)
+	IsTTY          func() bool
+	ServiceFactory func(target string, cfg config.Result) app.Service
+	RunTUI         func(cmd *cobra.Command, svc app.Service, cfg config.Result) error
 }
 
 type appState struct {
@@ -32,9 +39,17 @@ type appState struct {
 	loaded      config.Result
 }
 
+func (s *appState) serviceFor(target string) app.Service {
+	if s.opts.ServiceFactory != nil {
+		return s.opts.ServiceFactory(target, s.loaded)
+	}
+	return app.NewPreviewService(target, s.loaded)
+}
+
 // Execute runs the root dvs command against standard OS streams and returns any error.
 func Execute(args []string, stdout, stderr io.Writer) error {
 	cmd := NewRootCmd(RootOptions{
+		In:  os.Stdin,
 		Out: stdout,
 		Err: stderr,
 	})
@@ -51,11 +66,17 @@ func Execute(args []string, stdout, stderr io.Writer) error {
 
 // NewRootCmd constructs the configured Cobra root command for dvs.
 func NewRootCmd(opts RootOptions) *cobra.Command {
+	if opts.In == nil {
+		opts.In = os.Stdin
+	}
 	if opts.Out == nil {
 		opts.Out = os.Stdout
 	}
 	if opts.Err == nil {
 		opts.Err = os.Stderr
+	}
+	if opts.IsTTY == nil {
+		opts.IsTTY = defaultIsTTY
 	}
 
 	state := &appState{opts: opts}
@@ -63,7 +84,7 @@ func NewRootCmd(opts RootOptions) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "dvs",
 		Short:         "Denvora Sentinel — Inspect. Understand. Secure.",
-		Long:          "Denvora Sentinel (dvs) is a CLI-first local application security toolkit.\nRun direct inspection commands or view available subcommands below.",
+		Long:          "Denvora Sentinel (dvs) is a CLI-first local application security toolkit.\nLaunch without arguments in an interactive terminal to open the TUI, or run direct commands below.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
@@ -95,11 +116,18 @@ func NewRootCmd(opts RootOptions) *cobra.Command {
 				_, err := fmt.Fprintln(cmd.OutOrStdout(), version.Current().String())
 				return err
 			}
-			// Phase 0 default behavior: display concise CLI help until TUI lands in v0.1.
+			if opts.IsTTY() {
+				svc := state.serviceFor(".")
+				if opts.RunTUI != nil {
+					return opts.RunTUI(cmd, svc, state.loaded)
+				}
+				return model.Run(cmd.Context(), svc, version.Current().Version, state.loaded.Config.Output.NoColor, opts.In, opts.Out)
+			}
 			return cmd.Help()
 		},
 	}
 
+	root.SetIn(opts.In)
 	root.SetOut(opts.Out)
 	root.SetErr(opts.Err)
 
@@ -118,7 +146,23 @@ func NewRootCmd(opts RootOptions) *cobra.Command {
 	root.AddCommand(
 		newVersionCmd(),
 		newSettingsCmd(state),
+		newRulesCmd(state),
+		newScanCmd(state),
+		newSecretsCmd(state),
+		newAuditConfigCmd(state),
+		newDepsCmd(state),
+		newFindingsCmd(state),
+		newHistoryCmd(state),
+		newReportCmd(state),
+		newInitCmd(state),
 	)
 
 	return root
+}
+
+func defaultIsTTY() bool {
+	inFd := os.Stdin.Fd()
+	outFd := os.Stdout.Fd()
+	return (isatty.IsTerminal(inFd) || isatty.IsCygwinTerminal(inFd)) &&
+		(isatty.IsTerminal(outFd) || isatty.IsCygwinTerminal(outFd))
 }

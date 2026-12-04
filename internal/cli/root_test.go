@@ -9,6 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/app"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/config"
+	"github.com/spf13/cobra"
 )
 
 func emptyEnv(string) (string, bool) { return "", false }
@@ -16,10 +20,14 @@ func emptyEnv(string) (string, bool) { return "", false }
 func runTestCmd(t *testing.T, opts RootOptions, args ...string) (string, string, error) {
 	t.Helper()
 	var out, errBuf bytes.Buffer
+	opts.In = strings.NewReader("")
 	opts.Out = &out
 	opts.Err = &errBuf
 	if opts.EnvLookup == nil {
 		opts.EnvLookup = emptyEnv
+	}
+	if opts.IsTTY == nil {
+		opts.IsTTY = func() bool { return false }
 	}
 	if opts.WorkDir == "" {
 		opts.WorkDir = t.TempDir()
@@ -39,8 +47,37 @@ func TestHelpCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !strings.Contains(out, "Denvora Sentinel") || !strings.Contains(out, "version") {
-		t.Fatalf("unexpected help output: %q", out)
+	for _, want := range []string{"Denvora Sentinel", "version", "scan", "secrets", "audit-config", "deps", "rules"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected %q in help output:\n%s", want, out)
+		}
+	}
+}
+
+func TestRootWithoutArgsNonTTYShowsHelpAndTTYLaunchesTUI(t *testing.T) {
+	out, _, err := runTestCmd(t, RootOptions{
+		IsTTY: func() bool { return false },
+	})
+	if err != nil {
+		t.Fatalf("non-TTY root returned error: %v", err)
+	}
+	if !strings.Contains(out, "Usage:") {
+		t.Fatalf("expected help output in non-TTY mode, got %q", out)
+	}
+
+	tuiCalled := false
+	_, _, err = runTestCmd(t, RootOptions{
+		IsTTY: func() bool { return true },
+		RunTUI: func(_ *cobra.Command, svc app.Service, _ config.Result) error {
+			tuiCalled = svc != nil
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("TTY root returned error: %v", err)
+	}
+	if !tuiCalled {
+		t.Fatal("expected TTY root to invoke RunTUI with shared app.Service")
 	}
 }
 
@@ -76,6 +113,40 @@ func TestSettingsLoadsProjectConfig(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Fatalf("expected %q in settings output, got:\n%s", want, out)
 		}
+	}
+}
+
+func TestRulesCommandTextAndJSON(t *testing.T) {
+	out, _, err := runTestCmd(t, RootOptions{}, "rules", "--format", "json")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(out, `"secrets"`) || !strings.Contains(out, `"planned"`) {
+		t.Fatalf("unexpected json rules output: %s", out)
+	}
+
+	_, _, err = runTestCmd(t, RootOptions{}, "rules", "--format", "xml")
+	if got := ExitCode(err); got != ExitInvalidArgs {
+		t.Fatalf("expected exit code %d for bad format, got %d", ExitInvalidArgs, got)
+	}
+}
+
+func TestScanFlagsValidationAndHonestStub(t *testing.T) {
+	_, _, err := runTestCmd(t, RootOptions{}, "scan", ".", "--fail-on", "bogus")
+	if got := ExitCode(err); got != ExitInvalidArgs {
+		t.Fatalf("expected exit code %d for bad --fail-on, got %d", ExitInvalidArgs, got)
+	}
+
+	_, _, err = runTestCmd(t, RootOptions{}, "scan", ".")
+	if got := ExitCode(err); got != ExitScanIncomplete {
+		t.Fatalf("expected exit code %d when scanner is v0.2 planned, got %d", ExitScanIncomplete, got)
+	}
+}
+
+func TestHistoryClearRequiresYesConfirmation(t *testing.T) {
+	_, _, err := runTestCmd(t, RootOptions{}, "history", "clear")
+	if got := ExitCode(err); got != ExitInvalidArgs {
+		t.Fatalf("expected exit code %d without --yes, got %d", ExitInvalidArgs, got)
 	}
 }
 
