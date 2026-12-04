@@ -98,12 +98,12 @@
 
 ## v0.8 — Quality and release candidate
 
-- [ ] Cross-platform CI builds.
-- [ ] Performance and large-repository tests.
-- [ ] TUI tests across terminal sizes.
-- [ ] Documentation review.
-- [ ] Dependency and license review.
-- [ ] Threat model review (including SSRF/redirect & local traversal controls).
+- [x] Cross-platform CI builds.
+- [x] Performance and large-repository tests.
+- [x] TUI tests across terminal sizes.
+- [x] Documentation review.
+- [x] Dependency and license review.
+- [x] Threat model review (including SSRF/redirect & local traversal controls).
 
 **Exit criteria:** known limitations and supported environments are documented.
 

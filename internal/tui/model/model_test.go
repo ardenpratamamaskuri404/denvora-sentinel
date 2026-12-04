@@ -170,3 +170,49 @@ func TestDomainTabInputAndAssessmentRendering(t *testing.T) {
 		}
 	}
 }
+
+func TestAllTabsRenderCleanlyAcrossTerminalSizes(t *testing.T) {
+	sizes := []struct {
+		w, h int
+	}{
+		{140, 42},
+		{80, 26},
+		{50, 18},
+		{30, 10},
+	}
+
+	tabExpectations := []struct {
+		tab  Tab
+		want string
+	}{
+		{TabDashboard, "SCAN OVERVIEW"},
+		{TabFindings, "Press / to search"},
+		{TabScans, "SCAN HISTORY"},
+		{TabDomain, "DOMAIN & URL SAFETY INSPECTOR"},
+		{TabModules, "SECURITY MODULES"},
+		{TabReports, "REPORT EXPORTS"},
+		{TabSettings, "ACTIVE CONFIGURATION"},
+	}
+
+	for _, sz := range sizes {
+		m := newTestModel(t, true)
+		next, _ := m.Update(tea.WindowSizeMsg{Width: sz.w, Height: sz.h})
+		m = next.(Model)
+		for _, tc := range tabExpectations {
+			m.activeTab = tc.tab
+			view := m.View()
+			if sz.w < minTerminalWidth || sz.h < minTerminalHeight {
+				if !strings.Contains(view, "Terminal too small") {
+					t.Fatalf("size %dx%d tab %d expected fallback notice, got:\n%s", sz.w, sz.h, tc.tab, view)
+				}
+				continue
+			}
+			if !strings.Contains(view, tc.want) {
+				t.Fatalf("size %dx%d tab %d missing %q:\n%s", sz.w, sz.h, tc.tab, tc.want, view)
+			}
+			if strings.Contains(view, "\x1b[") {
+				t.Fatalf("size %dx%d tab %d emitted unexpected ANSI escapes", sz.w, sz.h, tc.tab)
+			}
+		}
+	}
+}

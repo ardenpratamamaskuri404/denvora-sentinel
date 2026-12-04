@@ -183,6 +183,9 @@ func TestMarshalSARIFAndHTML(t *testing.T) {
 	if !strings.Contains(htmlStr, "&lt;script&gt;alert(1)&lt;/script&gt;") {
 		t.Fatal("expected HTML template to escape <script> tag")
 	}
+	if !strings.Contains(htmlStr, "Content-Security-Policy") || !strings.Contains(htmlStr, "script-src 'none'") {
+		t.Fatal("expected strict Content-Security-Policy meta tag in HTML report")
+	}
 	if strings.Contains(htmlStr, "https://cdn.") || strings.Contains(htmlStr, "fonts.googleapis.com") {
 		t.Fatal("HTML report must remain self-contained without external CDNs")
 	}

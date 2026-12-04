@@ -18,6 +18,7 @@ const htmlReportTemplate = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none';">
 <title>Denvora Sentinel Security Report — {{.ScanID}}</title>
 <style>
   :root {

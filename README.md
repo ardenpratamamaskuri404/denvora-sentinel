@@ -17,7 +17,7 @@
 
 **Denvora Sentinel** (`dvs`) is an open-source, cross-platform cybersecurity toolkit designed to inspect local software repositories, surface risky configuration or dependency patterns, detect exposed secrets, and evaluate domain/URL safety across transparent defensive engines — directly from your terminal.
 
-> **Project Status:** **Active `v0.7` baseline** (`Phase 0` through `v0.7` implemented: Secret Scanner, Configuration Auditor, Dependency Auditor, Domain & URL Safety Inspector, Code & Git History Analyzer, pure-Go SQLite History, JSON/HTML/SARIF 2.1.0 exports, and `dvs init`). Upcoming release hardening (`v0.8`, `v1.0`, and `v1.5`–`v3.0`) is tracked in [docs/ROADMAP.md](docs/ROADMAP.md) and audited in [docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md).
+> **Project Status:** **`v0.8` Release Candidate (`RC`)** (`Phase 0` through `v0.8` complete: all core scanners, pure-Go SQLite history, JSON/HTML/SARIF 2.1.0 exports, `dvs init`, multi-size TUI QA, large-repo benchmarks, license audit, and threat-model verification). Ready for **`v1.0` Stable Core Release** ([docs/ROADMAP.md](docs/ROADMAP.md)).
 
 ---
 
@@ -119,7 +119,7 @@ Denvora Sentinel follows a disciplined, milestone-driven release strategy where 
 | **v0.5** | Domain & URL Safety *(Done)* | Multi-engine domain/URL safety check (`Lexical`, `DNS`, `RDAP`, `TLS`, `HTTP`, `Tech Fingerprint`) |
 | **v0.6** | Code & Git History *(Done)* | Scoped language rules with heuristic labeling + `dvs git-history` commit leak scanning |
 | **v0.7** | History, HTML & SARIF *(Done)* | Pure-Go SQLite history, HTML reports, SARIF 2.1.0, `--fail-on` CI gates, `dvs init` |
-| **v0.8** | Release Candidate | Large-repo benchmarks, multi-size TUI verification, cross-platform release builds, threat review |
+| **v0.8** | Release Candidate *(Done)* | Large-repo benchmarks, multi-size TUI verification, cross-platform release builds, threat review |
 | **v1.0** | Stable Core Release | Frozen CLI/report contracts, signed release binaries, changelog, and public release notes |
 | **v1.5–v3.0** | Long-Term Cybersecurity Suite | AST SAST & SBOM (`v1.5`), IaC/Container/Cloud (`v2.0`), Host Hardening/YARA/Logs (`v2.5`), Plugin SDK (`v3.0`) |
 
