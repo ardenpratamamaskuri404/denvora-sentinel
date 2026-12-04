@@ -181,3 +181,24 @@ func TestCheckOrUpdateRejectsChecksumMismatch(t *testing.T) {
 		t.Fatalf("expected SHA-256 mismatch error, got %v", err)
 	}
 }
+
+func TestValidateGitHubOriginBlocksUntrustedHostsAndHTTP(t *testing.T) {
+	for _, bad := range []string{
+		"http://github.com/ardenpratamamaskuri404/denvora-sentinel/releases/download/v1.5.1/dvs.zip",
+		"https://evil-mirror.example.com/dvs.zip",
+		"ftp://github.com/file.zip",
+	} {
+		if err := validateGitHubOrigin(bad); err == nil {
+			t.Fatalf("expected untrusted origin error for %q", bad)
+		}
+	}
+	for _, good := range []string{
+		DefaultLatestReleaseURL,
+		"https://github.com/ardenpratamamaskuri404/denvora-sentinel/releases/download/v1.5.1/SHA256SUMS",
+		"https://release-assets.githubusercontent.com/github-production-release-asset/123",
+	} {
+		if err := validateGitHubOrigin(good); err != nil {
+			t.Fatalf("expected trusted GitHub origin %q to pass, got %v", good, err)
+		}
+	}
+}
