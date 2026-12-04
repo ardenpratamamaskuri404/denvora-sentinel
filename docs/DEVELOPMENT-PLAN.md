@@ -110,7 +110,7 @@ go build -o dvs.exe ./cmd/dvs  # Windows
 - [x] Go module initialized (`go.mod` targeting Go 1.24+).
 - [x] `dvs --help` works.
 - [x] `dvs version` works (and `dvs settings` displays resolved non-secret configuration).
-- [ ] Core domain models (`Scan`, `Finding`, `Diagnostic`, `Report`) are tested (`v0.1` / `v0.2`).
-- [ ] Local target validation is implemented (`v0.1` / `v0.2`).
+- [x] Core domain models (`Scan`, `Finding`, `Diagnostic`, `Report`) are tested (`internal/findings`).
+- [ ] Local target validation is implemented (`v0.2`).
 - [x] Initial Secret Scanner design is reviewed (`docs/SECURITY-RULES.md` + `docs/THREAT-MODEL.md`).
-- [ ] TUI shell is prototyped after CLI foundation (`v0.1`).
+- [x] TUI shell is prototyped after CLI foundation (`internal/tui`, `internal/app`).

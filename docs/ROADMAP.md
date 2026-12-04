@@ -23,12 +23,12 @@
 
 ## v0.1 — CLI and TUI foundation
 
-- [ ] Add Cobra command structure.
-- [ ] Add Bubble Tea application shell.
-- [ ] Implement navigation and keyboard help.
-- [ ] Add dashboard using clearly labeled sample data.
-- [ ] Add terminal-size fallback behavior.
-- [ ] Define shared application service interfaces.
+- [x] Add Cobra command structure (`scan`, `secrets`, `audit-config`, `deps`, `findings`, `history`, `report`, `rules`, `settings`, `version`, `init`).
+- [x] Add Bubble Tea application shell (`internal/tui/model`, `internal/tui/styles`).
+- [x] Implement navigation and keyboard help (`Tab`/`Shift+Tab`, arrows, `/`, `?`, `Esc`, `q`).
+- [x] Add dashboard using clearly labeled sample data (`[SAMPLE]` / `SAMPLE PREVIEW`).
+- [x] Add terminal-size fallback behavior (`wide`, `medium`, `narrow`, and small-terminal fallback).
+- [x] Define shared application service interfaces (`internal/app.Service`, `internal/findings`).
 
 **Exit criteria:** CLI commands and TUI launch reliably; no scanner results are fabricated.
 

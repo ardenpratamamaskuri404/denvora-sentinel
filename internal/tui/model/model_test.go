@@ -1,0 +1,133 @@
+// Copyright 2026 Denvora
+// SPDX-License-Identifier: Apache-2.0
+
+package model
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/app"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/config"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/tui/styles"
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+func newTestModel(t *testing.T, noColor bool) Model {
+	t.Helper()
+	svc := app.NewPreviewService(".", config.Result{Config: config.Default()})
+	m := New(context.Background(), svc, "v0.1.0-test", noColor)
+	snap, err := svc.Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, _ := m.Update(snapshotMsg{snap: snap})
+	return updated.(Model)
+}
+
+func TestNavigationAcrossTabsAndHelpOverlay(t *testing.T) {
+	m := newTestModel(t, true)
+	if m.activeTab != TabDashboard {
+		t.Fatalf("expected initial tab Dashboard, got %d", m.activeTab)
+	}
+
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	m = next.(Model)
+	if m.activeTab != TabFindings {
+		t.Fatalf("expected TabFindings after Tab, got %d", m.activeTab)
+	}
+
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	m = next.(Model)
+	if m.activeTab != TabDashboard {
+		t.Fatalf("expected TabDashboard after Shift+Tab, got %d", m.activeTab)
+	}
+
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
+	m = next.(Model)
+	if !m.showHelp || !strings.Contains(m.View(), "KEYBOARD SHORTCUTS") {
+		t.Fatal("expected help modal after pressing '?'")
+	}
+
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m = next.(Model)
+	if m.showHelp {
+		t.Fatal("expected Esc to close help modal")
+	}
+}
+
+func TestSearchFilterAndDetailToggleInFindings(t *testing.T) {
+	m := newTestModel(t, true)
+
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	m = next.(Model)
+	if m.activeTab != TabFindings || !m.searching {
+		t.Fatal("expected '/' to jump to Findings search mode")
+	}
+
+	for _, r := range "AWS" {
+		next, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = next.(Model)
+	}
+	if got := len(m.filteredFindings()); got != 1 {
+		t.Fatalf("expected 1 finding matching 'AWS', got %d", got)
+	}
+
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = next.(Model)
+	if m.searching {
+		t.Fatal("expected Enter to exit search input mode")
+	}
+
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = next.(Model)
+	if !m.showDetail || !strings.Contains(m.View(), "FINDING DETAIL") {
+		t.Fatal("expected Enter on Findings row to open FINDING DETAIL")
+	}
+}
+
+func TestResponsiveTerminalSizesAndFallback(t *testing.T) {
+	m := newTestModel(t, true)
+
+	for _, sz := range []struct {
+		w, h int
+		want string
+	}{
+		{120, 36, "SCAN OVERVIEW"},
+		{80, 28, "RECENT SCANS"},
+		{54, 24, "MODULES"},
+		{32, 10, "Terminal too small"},
+	} {
+		next, _ := m.Update(tea.WindowSizeMsg{Width: sz.w, Height: sz.h})
+		m = next.(Model)
+		view := m.View()
+		if !strings.Contains(view, sz.want) {
+			t.Fatalf("size %dx%d view missing %q:\n%s", sz.w, sz.h, sz.want, view)
+		}
+	}
+}
+
+func TestNoColorProducesZeroANSIEscapesAndQuitWorks(t *testing.T) {
+	m := newTestModel(t, true)
+	view := m.View()
+	if strings.Contains(view, "\x1b[") {
+		t.Fatalf("expected no ANSI escape sequences when noColor=true, got:\n%s", view)
+	}
+	if !strings.Contains(view, "SAMPLE PREVIEW") {
+		t.Fatal("expected explicit SAMPLE PREVIEW label on dashboard")
+	}
+
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	if cmd == nil {
+		t.Fatal("expected quit command on 'q'")
+	}
+}
+
+func TestSanitizeTextStripsControlSequences(t *testing.T) {
+	dirty := "bad\x1b[31mpath\x07/file.env"
+	clean := styles.SanitizeText(dirty)
+	if strings.Contains(clean, "\x1b") || strings.Contains(clean, "\x07") {
+		t.Fatalf("expected control chars stripped, got %q", clean)
+	}
+}
