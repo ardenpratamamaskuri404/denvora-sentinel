@@ -1,7 +1,7 @@
 # CLI Specification
 
 **Executable:** `dvs`  
-**Status:** Baseline contract for `v0.x`–`v1.0`
+**Status:** Active contract (`v1.0` core + `v1.5` AppSec, SBOM, Threat-Intel, Smart Check & Self-Update)
 
 ## 1. Principles
 
@@ -34,6 +34,33 @@ Running `dvs` without arguments launches the TUI when attached to an interactive
 
 ### `dvs version`
 Print version, commit, build date, and Go version when available.
+
+### `dvs check <path|domain|url>`
+Auto-detect whether the target is a local directory, bare hostname, or HTTP/HTTPS URL and invoke the appropriate security pipeline cleanly (`v1.5`).
+
+Proposed flags:
+- `--format <text|json|sarif|html>` (default `text`)
+- `--output <path>`
+- `--exclude <pattern>` (local scans)
+- `--fail-on <critical|high|medium|low|info>`
+- `--no-history`
+- `--offline`
+- `--engines <list>` (domain/URL targets)
+- `--timeout <duration>`
+
+### `dvs sbom <path>`
+Generate a Software Bill of Materials (`CycloneDX 1.5` or `SPDX 2.3` JSON) from detected local manifests (`go.mod`, `package-lock.json`, `requirements.txt`).
+
+Flags:
+- `--format <cyclonedx|spdx>` (default `cyclonedx`)
+- `--output <path>`
+
+### `dvs update`
+Query the official GitHub Releases `latest` endpoint, compare SemVer against the running binary, verify `SHA256SUMS` checksums strictly, and atomically update the installed `dvs` executable (`v1.5`).
+
+Flags:
+- `--check` (report availability without modifying files)
+- `--format <text|json>`
 
 ### `dvs init`
 Scaffold a project `.dvs.yaml` configuration file with safe defaults (`v0.7`).
@@ -84,7 +111,7 @@ Inspect a domain or URL across multi-engine safety & passive technology checks (
 
 Proposed flags:
 - `--offline` (run local lexical, IDN homograph, and typosquatting heuristics with zero network access)
-- `--engines <list>` (select specific engines: `lexical,dns,rdap,tls,http,tech`)
+- `--engines <list>` (select specific engines: `lexical,dns,rdap,tls,http,tech,threatintel`)
 - `--timeout <duration>` (per-engine network timeout, e.g. `10s`)
 - `--format <text|json|sarif>`
 - `--output <path>`

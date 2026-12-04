@@ -124,10 +124,11 @@
 
 Planned major expansions built modularly on top of the `v1.0` core (tracked in [GitHub Project #2](https://github.com/users/ardenpratamamaskuri404/projects/2)):
 
-### v1.5 — Deep AppSec, SBOM & Threat-Intel Feeds
-- [ ] AST-based SAST taint/dataflow checks (Tree-sitter / Go AST) for SQLi, XSS, SSRF, and Command Injection.
-- [ ] SBOM generation (`CycloneDX` and `SPDX`) plus dependency license compliance checks.
-- [ ] Opt-in multi-engine threat-intelligence integrations (URLhaus, OpenPhish, BYOK VirusTotal) for `dvs domain` / `dvs url`.
+### v1.5 — Deep AppSec, SBOM, Threat-Intel Feeds & UX *(Implemented in `v1.5.0`)*
+- [x] Go AST SAST structural & intra-procedural taint checks (`AST-GO-001..003`) for command/SQL/file sinks, `InsecureSkipVerify`, and unbounded HTTP servers.
+- [x] SBOM generation (`CycloneDX 1.5` JSON and `SPDX 2.3` JSON via `dvs sbom`).
+- [x] Modular Threat-Intel IOC feed integration (`threatintel` engine) across `dvs domain`, `dvs url`, and `dvs check`.
+- [x] Smart unified target check (`dvs check`), SHA-256 verified self-updater (`dvs update`), and redesigned TUI with Denvora block banner, `1`–`7` tabs, quick bar, and scope warnings.
 
 ### v2.0 — Infrastructure, IaC & Authorized Cloud Posture
 - [ ] IaC scanner (`dvs iac`): Terraform (`.tf`), Kubernetes/Helm, and GitHub Actions workflow security audit.

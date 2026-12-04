@@ -6,7 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- Future `v1.5`–`v3.0` cybersecurity suite expansions (see [docs/ROADMAP.md](docs/ROADMAP.md)).
+- Future `v2.0`–`v3.0` cybersecurity suite expansions (IaC/CSPM, host hardening/YARA, plugin SDK — see [docs/ROADMAP.md](docs/ROADMAP.md)).
+
+## [1.5.0] - 2026-12-04
+
+### Added
+- **Go AST SAST Engine (`internal/scanner/astgo`):** Structural Go standard-library `go/parser` + `go/ast` analyzer wired into `dvs code`, `dvs scan`, and `dvs check`, detecting intra-procedural untrusted HTTP request inputs reaching `exec.Command`, raw SQL queries, and file operations (`AST-GO-001`), AST `tls.Config{InsecureSkipVerify: true}` (`AST-GO-002`), and unbounded `http.Server` / `http.ListenAndServe` listeners without `ReadHeaderTimeout` (`AST-GO-003`), while honoring inline `// dvs:ignore` directives and `_test.go` confidence downgrades.
+- **SBOM Exporter (`internal/sbom` & `dvs sbom <path>`):** Generates standard **CycloneDX 1.5 JSON** and **SPDX 2.3 JSON** bills of materials (`--format cyclonedx|spdx --output <path>`) with valid `pkg:` PURLs from `go.mod`, `package-lock.json`, and `requirements.txt`.
+- **Threat-Intel IOC Engine (`internal/scanner/domain/threatintel.go`):** Added passive Threat-Intel host lookup (`EngineThreatIntel` / `threatintel`) across `dvs domain`, `dvs url`, and `dvs check`, surfacing `DOM-INTEL-001` findings with graceful `--offline` skip and unreachable fallback.
+- **Smart Check & Verified Self-Updater (`dvs check`, `dvs update`):** Added `dvs check <path|domain|url>` auto-detection plus `internal/updater` & `dvs update [--check]` querying GitHub Releases `latest`, verifying official `SHA256SUMS` digests strictly prior to extraction, and atomically swapping the installed executable (including Windows `.old` swap).
+- **Interactive TUI Overhaul (`internal/tui`):** Redesigned header with multi-line block-pixel `DENVORA SENTINEL` banner + live module readiness bar (compact responsive header below 86 columns), bordered `1`–`7` numbered tabs, symmetric equal-height Dashboard cards, bottom Quick Input prompt bar, expanded in-app CLI command quick-guide, and explicit **Scope & Authorization Warning** notices.
 
 ## [1.0.0] - 2026-12-04
 
