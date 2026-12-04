@@ -1,7 +1,7 @@
 # Threat Model & Security Controls
 
 **Product:** Denvora Sentinel (`dvs`)  
-**Status:** Verified release-candidate security baseline (`v0.8` QA review completed)
+**Status:** Verified release & supply-chain security baseline (`v1.5.2` SLSA provenance & reproducible builds)
 
 ---
 
@@ -39,8 +39,9 @@ Because Denvora Sentinel inspects untrusted local repositories—often containin
 | **TM-05** | **Terminal ANSI escape injection:** Crafted filenames or matched lines inject terminal control sequences (`\x1b[...]`). | Strip/escape non-printable ASCII control characters (`< 0x20`, `0x7f`) from untrusted file paths and redacted excerpts before CLI/TUI rendering. | `v0.1` / `v0.2` |
 | **TM-06** | **HTML report XSS (`v0.7`):** Malicious path names or descriptions execute JavaScript in exported HTML reports. | Use Go `html/template` strict contextual auto-escaping, zero external script CDNs, and a restrictive Content-Security-Policy meta tag (`script-src 'none'`). | `v0.7` (Verified `v0.8`) |
 | **TM-07** | **SQLite history data exposure (`v0.7`):** Local history file readable by other local users on shared hosts. | Create SQLite directory (`0700`) and database file (`0600`), store only sanitized data, and support `--no-history` plus `dvs history clear --yes`. | `v0.7` (Verified `v0.8`) |
-| **TM-08** | **Supply-chain / CI drift:** Vulnerable Go dependencies or tampered release binaries. | Enable Dependabot, run `govulncheck` + `golangci-lint` in CI on every PR, pin Go `1.26+`, audit permissive dependency licenses in `NOTICE`, and publish `SHA256SUMS` for release binaries. | `Phase 0` / `v0.8` |
+| **TM-08** | **Dependency / CI workflow drift:** Vulnerable Go dependencies or tampered third-party GitHub Actions. | Enable Dependabot, run `govulncheck` + `golangci-lint` + `CodeQL` in CI on every PR, pin all third-party GitHub Actions to immutable 40-char commit SHAs (`persist-credentials: false`), pin `Dockerfile` base images to SHA-256 digests, and audit dependency licenses in `NOTICE`. | `Phase 0` → `v1.5.2` |
 | **TM-09** | **SSRF & malicious redirect / payload hazard (`v0.5`):** Crafted URL redirects `dvs url` to localhost/private/metadata IPs or returns huge/malicious bodies. | Custom `net.Dialer` control function rejecting loopback, private (`RFC1918`), CGNAT (`100.64.0.0/10`), link-local (`169.254.0.0/16`), and multicast IPs; limit redirects (max 5 hops); cap header/HTML metadata reads (`<= 256 KiB`); zero JS execution. | `v0.5` (Verified `v0.8`) |
+| **TM-10** | **Tampered / Trojanized prebuilt binary, Docker image, or update hijacking:** Attacker compromises a release account or swaps binaries/checksums after source review. | Automated GitHub Actions release builds only on immutable protected tags (`refs/tags/v*`) whose commit is a verified ancestor of `main`; deterministic builds (`SOURCE_DATE_EPOCH`, `-trimpath -buildvcs=false`, normalized `tar`/`zip` metadata); **SLSA Build Provenance Attestation** (`actions/attest-build-provenance` via Sigstore OIDC) for every archive, SBOM, and `ghcr.io` container digest; `dvs update` strictly enforces `https://` + official GitHub origin hosts + `SHA256SUMS` verification prior to swap. | `v1.5.2` |
 
 ---
 

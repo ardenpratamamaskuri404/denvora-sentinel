@@ -2,7 +2,37 @@
 
 ## Supported versions
 
-During early development, security fixes are applied to the latest development version. A formal supported-version policy will be published with the first stable release.
+| Version | Security Support | Notes |
+|---|---|---|
+| `v1.5.x` | Active | Current stable line with SLSA provenance attestations, Go AST SAST, SBOMs, and hardened updater |
+| `v1.0.x` | Security critical only | Upgrade recommended via `dvs update` or prebuilt v1.5.x archives |
+| `< v1.0.0` | Unsupported | Development milestones |
+
+## Verifying binary integrity & supply-chain provenance
+
+Every official Denvora Sentinel binary archive, CycloneDX/SPDX SBOM, and container image (`ghcr.io`) is built deterministically on GitHub Actions from a reviewed commit on `main` (enforced via branch & tag rulesets) and cryptographically attested using Sigstore OIDC (`actions/attest-build-provenance`).
+
+Verify any downloaded release archive before running it:
+
+```bash
+# Verify cryptographic SLSA build provenance against the official repository workflow
+gh attestation verify denvora-sentinel_1.5.2_windows_amd64.zip --owner ardenpratamamaskuri404
+# Or verify SHA-256 checksums
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+Verify the official container image provenance:
+
+```bash
+gh attestation verify oci://ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.2 --owner ardenpratamamaskuri404
+```
+
+For zero-trust verification, you can build directly from audited source code:
+
+```bash
+git clone --branch v1.5.2 --depth 1 https://github.com/ardenpratamamaskuri404/denvora-sentinel.git
+cd denvora-sentinel && CGO_ENABLED=0 go build -trimpath -buildvcs=false ./cmd/dvs
+```
 
 ## Reporting a vulnerability
 

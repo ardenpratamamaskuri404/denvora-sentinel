@@ -4,28 +4,33 @@ on:
   push:
     tags:
       - "v*.*.*"
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "Version label for container package (e.g. 1.0.0)"
-        required: true
-        default: "1.0.0"
-        type: string
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   verify:
-    name: Verify Before Release
+    name: Verify Source Ancestry, Vet & Test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - name: Checkout repository with main history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify tagged commit is on main branch
+        run: |
+          git fetch origin main --depth=50
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "ERROR: release tag must point to a reviewed commit on main"
+            exit 1
+          }
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: "1.26.x"
           cache: true
@@ -36,27 +41,35 @@ jobs:
           go test -race -count=1 ./...
 
   package:
-    name: Build & Package Release Assets
-    if: github.event_name == 'push'
+    name: Build, Reproducible Archive & SLSA Attestation
     needs: verify
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: "1.26.x"
           cache: true
 
-      - name: Build and archive cross-platform binaries
+      - name: Build deterministic archives, SBOMs & SHA256SUMS
         env:
           CGO_ENABLED: "0"
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           COMMIT="${GITHUB_SHA::12}"
-          BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
+          BUILD_DATE="$(git show -s --format=%cI HEAD)"
+          export SOURCE_DATE_EPOCH
           mkdir -p dist/archives
 
           LDFLAGS="-s -w -X github.com/ardenpratamamaskuri404/denvora-sentinel/internal/version.Version=${VERSION} -X github.com/ardenpratamamaskuri404/denvora-sentinel/internal/version.Commit=${COMMIT} -X github.com/ardenpratamamaskuri404/denvora-sentinel/internal/version.BuildDate=${BUILD_DATE}"
@@ -69,19 +82,29 @@ jobs:
 
             STAGE="dist/stage-${GOOS}-${GOARCH}"
             mkdir -p "$STAGE"
-            GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -ldflags "$LDFLAGS" -o "${STAGE}/dvs${EXT}" ./cmd/dvs
+            GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -buildvcs=false -ldflags "$LDFLAGS" -o "${STAGE}/dvs${EXT}" ./cmd/dvs
             cp LICENSE NOTICE README.md "$STAGE/"
+            find "$STAGE" -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
 
             PKG="denvora-sentinel_${VERSION}_${GOOS}_${GOARCH}"
             if [ "$GOOS" = "windows" ]; then
-              (cd "$STAGE" && zip -q -r "../archives/${PKG}.zip" .)
+              (cd "$STAGE" && zip -X -q -r "../archives/${PKG}.zip" .)
             else
-              tar -C "$STAGE" -czf "dist/archives/${PKG}.tar.gz" .
+              tar --sort=name --mtime="@${SOURCE_DATE_EPOCH}" --owner=0 --group=0 --numeric-owner -C "$STAGE" -czf "dist/archives/${PKG}.tar.gz" .
             fi
           done
 
-          (cd dist/archives && sha256sum *.tar.gz *.zip > SHA256SUMS)
+          # Emit CycloneDX 1.5 and SPDX 2.3 SBOMs alongside the release binary archives.
+          go run ./cmd/dvs sbom . --format cyclonedx --output "dist/archives/denvora-sentinel_${VERSION}_sbom.cdx.json"
+          go run ./cmd/dvs sbom . --format spdx --output "dist/archives/denvora-sentinel_${VERSION}_sbom.spdx.json"
+
+          (cd dist/archives && sha256sum *.tar.gz *.zip *.json > SHA256SUMS)
           ls -lh dist/archives
+
+      - name: Attest SLSA build provenance for release assets
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/archives/*
 
       - name: Publish GitHub Release
         env:
@@ -95,42 +118,48 @@ jobs:
           gh release create "$TAG" dist/archives/* --title "Denvora Sentinel ${TAG}" $FLAGS
 
   publish-container:
-    name: Publish Container Package (ghcr.io)
+    name: Publish Container Package & Provenance (ghcr.io)
     needs: verify
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
 
       - name: Resolve package metadata
         id: meta
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VER="${{ inputs.version }}"
-          else
-            VER="${GITHUB_REF_NAME#v}"
-          fi
+          VER="${GITHUB_REF_NAME#v}"
           REPO_LC="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          BUILD_DATE="$(git show -s --format=%cI HEAD)"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "image=ghcr.io/${REPO_LC}" >> "$GITHUB_OUTPUT"
-          echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "build_date=${BUILD_DATE}" >> "$GITHUB_OUTPUT"
           echo "commit=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push multi-arch container image
-        uses: docker/build-push-action@v6
+        id: push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -142,3 +171,10 @@ jobs:
             VERSION=${{ steps.meta.outputs.version }}
             COMMIT=${{ steps.meta.outputs.commit }}
             BUILD_DATE=${{ steps.meta.outputs.build_date }}
+
+      - name: Attest SLSA build provenance for container image
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

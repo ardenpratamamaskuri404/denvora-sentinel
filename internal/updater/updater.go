@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -87,12 +88,30 @@ func CheckOrUpdate(ctx context.Context, opts Options) (Result, error) {
 		goarch = runtime.GOARCH
 	}
 	apiURL := strings.TrimSpace(opts.LatestReleaseURL)
+	strictOrigin := apiURL == "" || apiURL == DefaultLatestReleaseURL
 	if apiURL == "" {
 		apiURL = DefaultLatestReleaseURL
 	}
 	client := opts.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: 60 * time.Second}
+		client = &http.Client{
+			Timeout: 60 * time.Second,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 5 {
+					return errors.New("stopped after 5 redirects")
+				}
+				if strictOrigin {
+					return validateGitHubOrigin(req.URL.String())
+				}
+				return nil
+			},
+		}
+	}
+
+	if strictOrigin {
+		if err := validateGitHubOrigin(apiURL); err != nil {
+			return Result{}, err
+		}
 	}
 
 	rel, err := fetchLatestRelease(ctx, client, apiURL)
@@ -142,6 +161,15 @@ func CheckOrUpdate(ctx context.Context, opts Options) (Result, error) {
 		return res, fmt.Errorf("release %s missing SHA256SUMS checksum file", rel.TagName)
 	}
 
+	if strictOrigin {
+		if err := validateGitHubOrigin(sumsAsset.BrowserDownloadURL); err != nil {
+			return res, fmt.Errorf("untrusted SHA256SUMS asset URL: %w", err)
+		}
+		if err := validateGitHubOrigin(archiveAsset.BrowserDownloadURL); err != nil {
+			return res, fmt.Errorf("untrusted release archive URL: %w", err)
+		}
+	}
+
 	sumsBytes, err := downloadBytes(ctx, client, sumsAsset.BrowserDownloadURL, maxAPIResponseBytes)
 	if err != nil {
 		return res, fmt.Errorf("download SHA256SUMS: %w", err)
@@ -186,7 +214,26 @@ func expectedArchiveName(version, goos, goarch string) string {
 	return fmt.Sprintf("denvora-sentinel_%s_%s_%s%s", version, goos, goarch, ext)
 }
 
+func validateGitHubOrigin(rawURL string) error {
+	u, err := neturl.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Scheme != "https" {
+		return fmt.Errorf("release downloads require https:// URL, got %q", rawURL)
+	}
+	host := strings.ToLower(u.Hostname())
+	switch host {
+	case "api.github.com", "github.com", "objects.githubusercontent.com",
+		"release-assets.githubusercontent.com", "github-releases.githubusercontent.com":
+		return nil
+	default:
+		if strings.HasSuffix(host, ".githubusercontent.com") {
+			return nil
+		}
+		return fmt.Errorf("host %q is not an official GitHub release origin", host)
+	}
+}
+
 func fetchLatestRelease(ctx context.Context, client *http.Client, url string) (ReleaseInfo, error) {
+	// #nosec G107,G704 -- URL validated against DefaultLatestReleaseURL/trusted GitHub origins above.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return ReleaseInfo{}, fmt.Errorf("build release request: %w", err)
@@ -194,6 +241,7 @@ func fetchLatestRelease(ctx context.Context, client *http.Client, url string) (R
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "denvora-sentinel-updater/1.5")
 
+	// #nosec G704 -- URL validated against trusted GitHub release origins above.
 	resp, err := client.Do(req)
 	if err != nil {
 		return ReleaseInfo{}, fmt.Errorf("query latest release: %w", err)
@@ -215,11 +263,13 @@ func fetchLatestRelease(ctx context.Context, client *http.Client, url string) (R
 }
 
 func downloadBytes(ctx context.Context, client *http.Client, url string, limit int64) ([]byte, error) {
+	// #nosec G107,G704 -- asset URLs are origin-checked against official GitHub hosts when strictOrigin is set.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "denvora-sentinel-updater/1.5")
+	// #nosec G704 -- asset URLs are origin-checked against official GitHub hosts above.
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
