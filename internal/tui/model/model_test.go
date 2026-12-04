@@ -229,3 +229,35 @@ func TestAllTabsRenderCleanlyAcrossTerminalSizes(t *testing.T) {
 		}
 	}
 }
+
+func TestResponsiveLayoutWidthHeightAndMonochromeBrand(t *testing.T) {
+	svc := app.NewPreviewService(".", config.Result{Config: config.Default()})
+	m := New(context.Background(), svc, "1.5.1", false)
+	snap, err := svc.Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, _ := m.Update(snapshotMsg{snap: snap})
+	m = updated.(Model)
+
+	for _, sz := range []struct {
+		w, h     int
+		wantText string
+		maxLines int
+	}{
+		{120, 36, "Inspect. Understand. Secure.", 36},
+		{84, 24, "Inspect. Understand. Secure.", 24},
+		{56, 18, "DENVORA SENTINEL", 22},
+	} {
+		next, _ := m.Update(tea.WindowSizeMsg{Width: sz.w, Height: sz.h})
+		m = next.(Model)
+		view := m.View()
+		if !strings.Contains(view, sz.wantText) {
+			t.Fatalf("size %dx%d missing %q:\n%s", sz.w, sz.h, sz.wantText, view)
+		}
+		lines := strings.Split(view, "\n")
+		if len(lines) > sz.maxLines {
+			t.Fatalf("size %dx%d rendered %d lines (exceeds budget %d):\n%s", sz.w, sz.h, len(lines), sz.maxLines, view)
+		}
+	}
+}
