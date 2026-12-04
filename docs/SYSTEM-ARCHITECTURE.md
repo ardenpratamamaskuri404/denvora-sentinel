@@ -1,7 +1,7 @@
 # System Architecture
 
 **Architecture style:** Modular monolith, CLI-first  
-**Status:** Proposed
+**Status:** Baseline frozen for Phase 0 / `v0.x`
 
 ## 1. Goals
 
@@ -45,20 +45,26 @@ The TUI must not contain detection rules. It requests operations from applicatio
 
 | Layer | Choice | Reason |
 |---|---|---|
-| Language | Go | Cross-platform binaries, concurrency, filesystem support |
+| Language | Go (`1.24+`) | Cross-platform binaries, concurrency, filesystem support |
 | CLI | Cobra | Subcommands, flags, help |
 | TUI | Bubble Tea | Model-update-view architecture |
 | Styling | Lipgloss | Consistent terminal styling |
 | Components | Bubbles | Lists, tables, inputs, progress |
-| Persistence | SQLite | Local history without a server |
-| Rule config | YAML / Go structs | Readable rules and validation |
-| Export | JSON | Stable machine-readable output |
-| Optional analysis | Python later | Only for a clearly justified use case |
+| Persistence | Pure-Go SQLite (`modernc.org/sqlite`) | Local history without CGO or external server |
+| Rule config | YAML / Go structs | Readable rules and validation (`RE2` regex) |
+| Export | JSON / HTML / SARIF 2.1.0 | Stable machine-readable & human-readable output |
+| Optional analysis | Python *(post-v1.0 only)* | Deferred until a concrete use case justifies it |
 
 ## 4. Suggested repository structure
 
 ```text
 denvora-sentinel/
+├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   ├── dependabot.yml
+│   └── workflows/
+├── assets/
 ├── cmd/
 │   └── dvs/
 │       └── main.go
@@ -100,13 +106,14 @@ Create packages when there is real code to put in them. Do not create empty abst
 - `FindingCount`: summary count.
 
 ### Finding
-- `ID`: stable identifier.
+- `ID`: deterministic identifier (`"fnd_" + sha256(rule_id + ":" + path + ":" + line + ":" + redacted_fingerprint)[:16]`). Never compute or store raw secret material in `ID` or any serialized field.
 - `RuleID`: detection rule identifier.
+- `Module`: scanner module (`secrets`, `config`, `deps`, `code`).
 - `Title`: concise title.
 - `Description`: why the pattern matters.
-- `Severity`: critical, high, medium, low, info.
-- `Confidence`: high, medium, low.
-- `Path`: relative path within target.
+- `Severity`: `critical`, `high`, `medium`, `low`, `info`.
+- `Confidence`: `high`, `medium`, `low`.
+- `Path`: relative path within target (normalized with `/` separators).
 - `Line`: one-based line number when available.
 - `Evidence`: redacted excerpt or safe description.
 - `Remediation`: actionable mitigation.
@@ -114,12 +121,33 @@ Create packages when there is real code to put in them. Do not create empty abst
 
 Never place a complete raw secret value in a Finding.
 
+### Diagnostic
+- `Level`: `info`, `warn`, `error`.
+- `Code`: stable diagnostic code (e.g., `SKIPPED_BINARY`, `SKIPPED_TOO_LARGE`, `SKIPPED_SYMLINK`, `UNREADABLE_FILE`).
+- `Message`: concise human-readable diagnostic summary without secret content.
+- `Path`: relative path when applicable.
+- `Scanner`: originating scanner module name.
+- `Timestamp`: UTC RFC3339 timestamp.
+
+### Report
+- `SchemaVersion`: semantic version string (e.g., `"1.0.0"`).
+- `Tool`: tool name, command, binary version, rule-set version.
+- `Scan`: `Scan` metadata record.
+- `Summary`: counts (`files_scanned`, `files_skipped`, `total_findings`, `by_severity`).
+- `Findings`: slice of sanitized `Finding` records.
+- `Diagnostics`: slice of non-fatal `Diagnostic` records.
+
 ## 6. Scanner contract
 
-Each scanner should:
+Each scanner must:
 - Declare its name, version, and supported inputs.
-- Receive a validated local scan target and context.
-- Respect exclusions and cancellation.
+- Receive a validated local scan target (canonicalized via `filepath.EvalSymlinks`) and `context.Context`.
+- Respect exclusions (built-in defaults, `.dvs.yaml`, `.dvsignore`, `--exclude`) and cancellation.
+- Enforce traversal & resource safeguards:
+  - **Symlink containment:** do not follow symlinks by default (`SKIPPED_SYMLINK` diagnostic); any future opt-in must verify resolved paths stay inside the canonical target root.
+  - **Binary detection:** inspect the first `8 KiB` for null bytes (`0x00`) and skip binary files (`SKIPPED_BINARY` diagnostic).
+  - **File-size limit:** skip files exceeding `max_file_size_bytes` (`2 MiB` default; `SKIPPED_TOO_LARGE` diagnostic).
+  - **Linear-time regex (`RE2`):** evaluate patterns exclusively through Go's stdlib `regexp` package to prevent ReDoS.
 - Return structured findings and non-fatal diagnostics.
 - Avoid printing directly to stdout/stderr.
 - Avoid changing scanned files.

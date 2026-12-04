@@ -1,7 +1,7 @@
 # Security Rules and Detection Policy
 
-**Purpose:** Define how Sentinel detects, classifies, and communicates security findings.  
-**Status:** Initial policy draft
+**Purpose:** Define how Sentinel detects, classifies, redacts, and communicates security findings.  
+**Status:** Baseline policy frozen for Phase 0 / `v0.x`
 
 ## 1. Core policy
 
@@ -63,9 +63,51 @@ Requirements:
 - Redact evidence before it reaches logs, storage, or presentation.
 - Prefer contextual matching over broad generic patterns.
 - Avoid treating every long string as a credential.
+- Execute all patterns via Go's linear-time `RE2` (`regexp`) engine to prevent ReDoS.
 - Support safe exclusions and allowlists.
 - Do not attempt to validate, use, or contact services with discovered credentials.
 - Do not automatically modify files.
+
+### 5.1 Standard redaction specification
+
+All secret-like matches must pass through a deterministic redactor before constructing a `Finding`:
+- **Length `<= 12` characters:** Replace the entire secret token with `[REDACTED]` so short values cannot be reconstructed from prefix/suffix hints.
+- **Length `> 12` characters:** Preserve at most the first `4` and last `4` characters separated by `****` (e.g., `AKIA****MPLE`, `ghp_****9a2f`).
+- **Private key blocks:** Emit only the header marker (e.g., `-----BEGIN RSA PRIVATE KEY----- [REDACTED]`) and never include body lines.
+- **Credentialed URIs:** Mask only the password/userinfo portion (`postgres://user:[REDACTED]@host:5432/db`).
+- **Surrounding line excerpt:** Truncate surrounding context to `<= 120` characters after redaction and apply redaction to every matched span on the line.
+
+### 5.2 Initial MVP secret rule catalog (`v0.2`)
+
+| Rule ID | Title | Severity | Confidence | Known False Positives / Notes |
+|---|---|---:|---:|---|
+| `SEC-AWS-001` | AWS Access Key ID | High | High | Documentation placeholders (`AKIAIOSFODNN7EXAMPLE`) |
+| `SEC-AWS-002` | AWS Secret Access Key Assignment | Critical | Medium | Base64 fixtures assigned to `secret` keys |
+| `SEC-GH-001` | GitHub Personal / Fine-Grained Token | High | High | Synthetic test fixtures matching `ghp_` / `github_pat_` |
+| `SEC-KEY-001` | Private Key PEM Header | Critical | High | Public certs must NOT trigger; test/fixture keys in `testdata/` |
+| `SEC-STRIPE-001` | Stripe Live Secret Key | Critical | High | Distinguish `sk_live_` from `sk_test_` (Info/Low) |
+| `SEC-SLACK-001` | Slack Bot or Webhook Token | High | High | Example webhook URLs in markdown docs |
+| `SEC-JWT-001` | Hardcoded Signed JWT Token | Medium | Medium | Sample JWTs in unit tests or OpenAPI docs |
+| `SEC-URI-001` | Database URI with Embedded Password | High | Medium | Local docker-compose dev defaults (`postgres:postgres@localhost`) |
+| `SEC-GENERIC-001` | High-Entropy Secret Assignment | Medium | Low | Minified hashes, SRI integrity digests, UUIDs |
+
+### 5.3 YAML rule schema (`rules/*.yaml`)
+
+```yaml
+id: SEC-AWS-001
+title: AWS Access Key ID
+module: secrets
+severity: high
+confidence: high
+description: Detects IAM access key identifiers matching the AKIA/ASIA prefix pattern.
+remediation: Revoke and rotate the key in IAM and inject credentials via roles or environment variables.
+pattern: '\b((?:AKIA|ASIA)[0-9A-Z]{16})\b'
+redaction_mode: prefix_suffix # full | prefix_suffix | pem_header | uri_userinfo
+file_types: ["*"]
+references:
+  - https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html
+enabled_by_default: true
+```
 
 ## 6. File scope and exclusions
 
@@ -73,10 +115,13 @@ Default exclusions should cover common generated or irrelevant directories, such
 - `.git`
 - `node_modules`
 - `vendor`
-- build and distribution output directories
+- build and distribution output directories (`dist`, `build`, `bin`, `target`)
 - common cache directories
 
-The exact default list must be configurable and documented. Symlink behavior must be explicit and tested. The scanner should not follow symlinks outside the selected target by default.
+The exact default list must be configurable and documented in [Configuration Schema](CONFIG-SCHEMA.md). Traversal must enforce:
+- **Symlink containment:** Do not follow symlinks by default; record skipped symlinks as `SKIPPED_SYMLINK` diagnostics.
+- **Binary guard:** Skip files containing null bytes (`0x00`) in the first `8 KiB`.
+- **Size limit:** Skip files larger than `max_file_size_bytes` (`2 MiB` default).
 
 ## 7. Dependency Auditor policy
 
@@ -108,9 +153,10 @@ When implemented:
 ## 10. False-positive management
 
 - Include confidence and evidence.
-- Allow narrowly scoped suppressions with a reason.
+- Allow narrowly scoped suppressions with a mandatory `reason` in `.dvs.yaml` allowlists (`allowlist.paths` / `allowlist.rules`).
+- Support explicit inline suppressions (`# dvs:ignore <rule_id> reason="..."`) where `reason` is non-empty; log active suppressions in scan diagnostics when `--verbose` is enabled.
 - Do not silently suppress findings.
-- Test each rule against positive and negative fixtures.
+- Test each rule against positive, negative, and false-positive fixtures.
 - Track known false-positive cases in rule documentation.
 
 ## 11. Reporting and privacy

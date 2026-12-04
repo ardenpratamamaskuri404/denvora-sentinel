@@ -3,7 +3,7 @@
 **Interface:** Interactive Terminal UI  
 **Framework:** Bubble Tea  
 **Styling:** Lipgloss  
-**Status:** Proposed
+**Status:** Baseline frozen for `v0.1`–`v1.0`
 
 ## 1. Design intent
 
@@ -15,21 +15,24 @@ The TUI is an optional interface over the same application core as CLI commands.
 
 ### Palette
 
-| Role | Suggested color | Usage |
+Aligned with the **Denvora Sentinel** obsidian-monochrome brand identity while preserving semantic security colors:
+
+| Role | Hex Color | Usage |
 |---|---|---|
-| Background | `#101210` | Main terminal background |
-| Surface | `#191D19` | Panels and selected areas |
-| Elevated surface | `#222822` | Focused panel |
-| Primary text | `#E7ECE7` | Main text |
-| Muted text | `#929C92` | Secondary labels |
-| Accent green | `#65D66E` | Active navigation and positive states |
+| Background | `#0B0D10` | Main obsidian terminal background |
+| Surface | `#14181F` | Panels and selected areas |
+| Elevated surface | `#1D232D` | Focused panel and modal dialogs |
+| Primary text | `#ECEFF4` | Main crisp platinum-white text |
+| Muted text | `#949CA8` | Secondary labels and metadata |
+| Brand silver | `#C8CDD5` | Header brand mark & dividers |
+| Semantic ready / pass | `#65D66E` | Active nav indicator and `READY` / `PASS` states only |
 | Critical | `#F05B5B` | Critical severity |
 | High | `#F08A4B` | High severity |
 | Medium | `#E6C45A` | Medium severity |
 | Low | `#63A9E8` | Low severity |
-| Border | `#343B34` | Panel boundaries |
+| Border | `#2A313D` | Panel boundaries |
 
-Use color semantically. Do not make every heading green. Severity colors must be accompanied by text labels or symbols so meaning is not color-only.
+Use color semantically. Do not color every heading green; reserve `#65D66E` for active status/pass cues. Severity colors must always be accompanied by text labels or symbols (`[CRIT]`, `[HIGH]`, `[MED]`, `[LOW]`, `[INFO]`) so meaning is never color-only.
 
 ## 3. Layout concept
 
@@ -126,6 +129,11 @@ Every long-running operation should show:
 - Completed, failed, or cancelled state.
 
 Do not invent percentage progress when the total work is unknown. Use an indeterminate spinner in that case.
+
+### Empty, error, and confirmation states
+- **Empty state:** Clearly explain when no scans exist yet (`Press r to run a scan on the current directory`) or when filters match zero findings (`Press Esc to clear filters`).
+- **Error state:** Display concise actionable errors (e.g., unreadable target path) without dumping raw stack traces unless `--verbose` is active.
+- **Destructive confirmation modals:** Actions such as clearing scan history (`Clear History`) or overwriting an existing exported report file must open an explicit `[Confirm / Cancel]` modal defaulting focus to **Cancel**.
 
 ## 8. Accessibility and usability
 
