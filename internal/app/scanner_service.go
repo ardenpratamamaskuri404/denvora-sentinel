@@ -111,9 +111,9 @@ func (s *LocalService) Modules() []ModuleDescriptor {
 		{
 			ID:              "domain",
 			Name:            "Domain & URL Safety",
-			TargetVersion:   "v0.5",
+			TargetVersion:   "v1.5",
 			Status:          ModuleImplemented,
-			Description:     "Multi-engine safety verdict (Lexical, DNS, RDAP, TLS, HTTP, Tech Fingerprint).",
+			Description:     "Multi-engine safety verdict (Lexical, DNS, RDAP, TLS, HTTP, Tech, Threat-Intel).",
 			SupportedInputs: []string{"Domain names", "HTTP/HTTPS URLs"},
 		},
 		{

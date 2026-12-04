@@ -15,14 +15,15 @@ import (
 
 // InspectorConfig configures a multi-engine passive domain or URL safety scan.
 type InspectorConfig struct {
-	Kind     TargetKind
-	Offline  bool
-	Engines  []EngineName
-	Timeout  time.Duration
-	Resolver DNSResolver
-	RDAP     RDAPConfig
-	TLS      TLSConfig
-	HTTP     HTTPConfig
+	Kind        TargetKind
+	Offline     bool
+	Engines     []EngineName
+	Timeout     time.Duration
+	Resolver    DNSResolver
+	RDAP        RDAPConfig
+	TLS         TLSConfig
+	HTTP        HTTPConfig
+	ThreatIntel ThreatIntelConfig
 }
 
 // InspectionResult contains normalized findings, diagnostics, and the structured multi-engine assessment.
@@ -74,12 +75,12 @@ func Inspect(ctx context.Context, rawTarget string, cfg InspectorConfig) (Inspec
 		diags = append(diags, findings.Diagnostic{
 			Level:     findings.DiagInfo,
 			Code:      "DOMAIN_OFFLINE_MODE",
-			Message:   "--offline mode enabled: only lexical/homograph analysis ran; live DNS, RDAP, TLS, HTTP, and tech probes were skipped",
+			Message:   "--offline mode enabled: only lexical/homograph analysis ran; live DNS, RDAP, TLS, HTTP, tech, and Threat-Intel probes were skipped",
 			Path:      target.Raw,
 			Scanner:   "domain",
 			Timestamp: now,
 		})
-		for _, netEng := range []EngineName{EngineDNS, EngineRDAP, EngineTLS, EngineHTTP, EngineTech} {
+		for _, netEng := range []EngineName{EngineDNS, EngineRDAP, EngineTLS, EngineHTTP, EngineTech, EngineThreatIntel} {
 			if enabled[netEng] {
 				engineResults = append(engineResults, EngineResult{
 					Name:    netEng,
@@ -147,6 +148,17 @@ func Inspect(ctx context.Context, rawTarget string, cfg InspectorConfig) (Inspec
 				}
 				engineResults = append(engineResults, techRes)
 			}
+		}
+
+		// 7. Passive Threat-Intel IOC lookup.
+		if enabled[EngineThreatIntel] {
+			tiCfg := cfg.ThreatIntel
+			if tiCfg.HTTPClient == nil {
+				tiCfg.HTTPClient = NewSafeHTTPClient(timeout, cfg.HTTP.AllowLoopbackForTest, defaultMaxRedirects)
+			}
+			tiRes, tiFindings := AnalyzeThreatIntel(ctx, target, tiCfg)
+			engineResults = append(engineResults, tiRes)
+			allFindings = append(allFindings, tiFindings...)
 		}
 	}
 

@@ -39,12 +39,13 @@ type EngineName string
 
 // Supported passive engine identifiers.
 const (
-	EngineLexical EngineName = "lexical"
-	EngineDNS     EngineName = "dns"
-	EngineRDAP    EngineName = "rdap"
-	EngineTLS     EngineName = "tls"
-	EngineHTTP    EngineName = "http"
-	EngineTech    EngineName = "tech"
+	EngineLexical     EngineName = "lexical"
+	EngineDNS         EngineName = "dns"
+	EngineRDAP        EngineName = "rdap"
+	EngineTLS         EngineName = "tls"
+	EngineHTTP        EngineName = "http"
+	EngineTech        EngineName = "tech"
+	EngineThreatIntel EngineName = "threatintel"
 )
 
 // AllEngines returns the ordered list of all supported inspection engines.
@@ -56,6 +57,7 @@ func AllEngines() []EngineName {
 		EngineTLS,
 		EngineHTTP,
 		EngineTech,
+		EngineThreatIntel,
 	}
 }
 
@@ -116,12 +118,13 @@ func ParseEngines(raw []string) ([]EngineName, error) {
 		return AllEngines(), nil
 	}
 	valid := map[string]EngineName{
-		string(EngineLexical): EngineLexical,
-		string(EngineDNS):     EngineDNS,
-		string(EngineRDAP):    EngineRDAP,
-		string(EngineTLS):     EngineTLS,
-		string(EngineHTTP):    EngineHTTP,
-		string(EngineTech):    EngineTech,
+		string(EngineLexical):     EngineLexical,
+		string(EngineDNS):         EngineDNS,
+		string(EngineRDAP):        EngineRDAP,
+		string(EngineTLS):         EngineTLS,
+		string(EngineHTTP):        EngineHTTP,
+		string(EngineTech):        EngineTech,
+		string(EngineThreatIntel): EngineThreatIntel,
 	}
 	seen := make(map[EngineName]bool, len(raw))
 	out := make([]EngineName, 0, len(raw))
@@ -133,7 +136,7 @@ func ParseEngines(raw []string) ([]EngineName, error) {
 			}
 			eng, ok := valid[key]
 			if !ok {
-				return nil, fmt.Errorf("unknown engine %q (supported: lexical, dns, rdap, tls, http, tech)", key)
+				return nil, fmt.Errorf("unknown engine %q (supported: lexical, dns, rdap, tls, http, tech, threatintel)", key)
 			}
 			if !seen[eng] {
 				seen[eng] = true
