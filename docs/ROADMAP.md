@@ -109,12 +109,12 @@
 
 ## v1.0 — Stable core release
 
-- [ ] Stable CLI contract (`scan`, `secrets`, `audit-config`, `deps`, `domain`, `url`, `report`, `history`, `rules`, `init`).
-- [ ] Stable report schema (`JSON`, `HTML`, `SARIF`).
-- [ ] Installation instructions and signed release binaries.
-- [ ] Security policy, code of conduct, and contribution guide.
-- [ ] Changelog and versioning process.
-- [ ] Public release notes.
+- [x] Stable CLI contract (`scan`, `secrets`, `audit-config`, `deps`, `code`, `git-history`, `domain`, `url`, `findings`, `report`, `history`, `rules`, `init`).
+- [x] Stable report schema (`JSON`, `HTML`, `SARIF`).
+- [x] Installation instructions and packaged release binaries (`SHA256SUMS`).
+- [x] Security policy, code of conduct, and contribution guide.
+- [x] Changelog and versioning process.
+- [x] Public release notes.
 
 **Exit criteria:** users can install, run, interpret, and reproduce documented local and domain-safety checks.
 
