@@ -1,0 +1,7 @@
+services:
+  worker:
+    image: example/worker:1.0.0
+    privileged: true
+    network_mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
