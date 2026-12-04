@@ -10,6 +10,7 @@ import (
 
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/app"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/config"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/tui/styles"
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -129,5 +130,43 @@ func TestSanitizeTextStripsControlSequences(t *testing.T) {
 	clean := styles.SanitizeText(dirty)
 	if strings.Contains(clean, "\x1b") || strings.Contains(clean, "\x07") {
 		t.Fatalf("expected control chars stripped, got %q", clean)
+	}
+}
+
+func TestDomainTabInputAndAssessmentRendering(t *testing.T) {
+	m := newTestModel(t, true)
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
+	m = next.(Model)
+	if m.activeTab != TabDomain || !m.domainEditing {
+		t.Fatalf("expected 'd' to open Domain tab in input mode, got tab=%d editing=%t", m.activeTab, m.domainEditing)
+	}
+
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m = next.(Model)
+	if m.domainEditing {
+		t.Fatal("expected Esc to exit domain input mode")
+	}
+
+	snap := m.snapshot
+	snap.DomainAssessment = &findings.DomainAssessment{
+		Target:      "example.com",
+		Kind:        "domain",
+		Verdict:     "SAFE",
+		RiskScore:   0,
+		ResolvedIPs: []string{"93.184.216.34"},
+		Engines: []findings.DomainEngineSummary{
+			{Name: "lexical", Status: "PASS", Summary: "Clean hostname"},
+		},
+		TechStack: []findings.TechFingerprint{
+			{Name: "Cloudflare", Category: "CDN / WAF", Evidence: "Header: CF-Ray", Confidence: "high"},
+		},
+	}
+	updated, _ := m.Update(snapshotMsg{snap: snap})
+	m = updated.(Model)
+	view := m.View()
+	for _, want := range []string{"DOMAIN & URL SAFETY INSPECTOR", "SAFE", "93.184.216.34", "Cloudflare"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("expected Domain tab view to contain %q:\n%s", want, view)
+		}
 	}
 }

@@ -92,6 +92,8 @@ func (m Model) renderBody(width int) string {
 		return m.renderFindings(width)
 	case TabScans:
 		return m.renderScans(width)
+	case TabDomain:
+		return m.renderDomain(width)
 	case TabModules:
 		return m.renderModules(width)
 	case TabReports:
@@ -253,6 +255,62 @@ func (m Model) renderScans(width int) string {
 	return m.theme.Panel.Width(max(width-2, 24)).Render(strings.Join(lines, "\n"))
 }
 
+func (m Model) renderDomain(width int) string {
+	var lines []string
+	lines = append(lines, m.theme.PanelTitle.Render("DOMAIN & URL SAFETY INSPECTOR"))
+
+	if m.domainEditing {
+		lines = append(lines, "Target (d): "+m.domainInput.View())
+	} else {
+		lines = append(lines, m.theme.Muted.Render("Press d to inspect a domain or URL interactively (or use CLI: dvs domain <host> / dvs url <url>)"))
+	}
+
+	da := m.snapshot.DomainAssessment
+	if da == nil {
+		lines = append(lines, "", m.theme.Muted.Render("No domain or URL has been inspected in this session yet."))
+		return m.theme.Panel.Width(max(width-2, 24)).Render(strings.Join(lines, "\n"))
+	}
+
+	lines = append(lines,
+		"",
+		fmt.Sprintf("Target:  %s (%s)", styles.SanitizeText(da.Target), styles.SanitizeText(da.Kind)),
+		fmt.Sprintf("Verdict: %s   Risk Score: %d/100", m.domainVerdictLabel(da.Verdict), da.RiskScore),
+	)
+	if len(da.ResolvedIPs) > 0 {
+		lines = append(lines, fmt.Sprintf("IPs:     %s", styles.SanitizeText(strings.Join(da.ResolvedIPs, ", "))))
+	}
+	if da.FinalURL != "" && da.FinalURL != da.Target {
+		lines = append(lines, fmt.Sprintf("Final:   %s", styles.SanitizeText(da.FinalURL)))
+	}
+
+	if len(da.Engines) > 0 {
+		lines = append(lines, "", m.theme.PanelTitle.Render("ENGINE BREAKDOWN"))
+		for _, eng := range da.Engines {
+			lines = append(lines, fmt.Sprintf("  %-8s [%-11s] %s", eng.Name, eng.Status, styles.SanitizeText(eng.Summary)))
+		}
+	}
+
+	if len(da.TechStack) > 0 {
+		lines = append(lines, "", m.theme.PanelTitle.Render("DETECTED INFRASTRUCTURE & TECH CLUES"))
+		for _, t := range da.TechStack {
+			lines = append(lines, fmt.Sprintf("  %-18s %-24s %s", styles.SanitizeText(t.Name), "["+styles.SanitizeText(t.Category)+"]", styles.SanitizeText(t.Evidence)))
+		}
+	}
+
+	return m.theme.Panel.Width(max(width-2, 24)).Render(strings.Join(lines, "\n"))
+}
+
+func (m Model) domainVerdictLabel(verdict string) string {
+	switch strings.ToUpper(verdict) {
+	case "RISKY":
+		return m.theme.SeverityLabel("critical") + " RISKY"
+	case "CAUTION":
+		return m.theme.SeverityLabel("medium") + " CAUTION"
+	default:
+		return m.theme.Ready.Render("SAFE")
+	}
+}
+
 func (m Model) renderModules(width int) string {
 	var lines []string
 	lines = append(lines, m.theme.PanelTitle.Render("SECURITY MODULES"))
@@ -314,6 +372,7 @@ func (m Model) renderHelpModal(width int) string {
 		"  Up / Down / j / k Move selection in lists",
 		"  Enter             Open / toggle item details",
 		"  /                 Search findings",
+		"  d                 Inspect domain or URL safety",
 		"  r                 Trigger scan (v0.2+ scanner hook)",
 		"  ?                 Toggle this help overlay",
 		"  Esc               Close overlay / clear filter",
