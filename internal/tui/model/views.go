@@ -7,13 +7,15 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/tui/styles"
 	"github.com/charmbracelet/lipgloss"
 )
 
 const brandSlogan = "Inspect. Understand. Secure."
 
-// View renders the complete terminal UI layout, adapting to both width and height.
+// View renders the complete terminal UI layout, filling available terminal height
+// cleanly while docking the Quick Input bar and footer to the bottom edge.
 func (m Model) View() string {
 	if m.width > 0 && m.height > 0 && (m.width < minTerminalWidth || m.height < minTerminalHeight) {
 		return m.renderTooSmall()
@@ -25,28 +27,47 @@ func (m Model) View() string {
 	}
 	contentHeight := m.height
 	if contentHeight <= 0 {
-		contentHeight = 38
+		contentHeight = 36
 	}
 
-	var sections []string
-	sections = append(sections, m.renderHeader(contentWidth, contentHeight))
-	sections = append(sections, m.renderNav(contentWidth, contentHeight))
-
+	var topSections []string
+	topSections = append(topSections, m.renderHeader(contentWidth, contentHeight))
+	topSections = append(topSections, m.renderNav(contentWidth, contentHeight))
 	if m.height == 0 || m.height >= 21 || m.errMsg != "" {
 		if statusBar := m.renderStatusLine(contentWidth); statusBar != "" {
-			sections = append(sections, statusBar)
+			topSections = append(topSections, statusBar)
+		}
+	}
+	topBlock := strings.Join(topSections, "\n")
+
+	bottomBlock := strings.Join([]string{
+		m.renderQuickBar(contentWidth),
+		m.renderFooter(contentWidth),
+	}, "\n")
+
+	topH := lipgloss.Height(topBlock)
+	botH := lipgloss.Height(bottomBlock)
+	bodyAvailH := max(contentHeight-topH-botH, 6)
+
+	var body string
+	if m.showHelp {
+		modal := m.renderHelpModal(contentWidth, contentHeight)
+		if m.height > 0 && lipgloss.Height(modal) < bodyAvailH {
+			body = lipgloss.Place(contentWidth, bodyAvailH, lipgloss.Center, lipgloss.Center, modal)
+		} else {
+			body = modal
+		}
+	} else {
+		body = m.renderBody(contentWidth, contentHeight, bodyAvailH)
+		if m.height > 0 {
+			actualH := lipgloss.Height(body)
+			if actualH < bodyAvailH {
+				body += strings.Repeat("\n", bodyAvailH-actualH)
+			}
 		}
 	}
 
-	if m.showHelp {
-		sections = append(sections, m.renderHelpModal(contentWidth, contentHeight))
-	} else {
-		sections = append(sections, m.renderBody(contentWidth, contentHeight))
-	}
-
-	sections = append(sections, m.renderQuickBar(contentWidth))
-	sections = append(sections, m.renderFooter(contentWidth))
-	return strings.Join(sections, "\n")
+	return topBlock + "\n" + body + "\n" + bottomBlock
 }
 
 func (m Model) renderTooSmall() string {
@@ -74,7 +95,7 @@ func (m Model) renderStatusLine(width int) string {
 func (m Model) renderHeader(width, height int) string {
 	ver := strings.TrimPrefix(m.version, "v")
 	if ver == "" {
-		ver = "1.5.1"
+		ver = "1.5.3"
 	}
 	readyDot := "[READY]"
 	if !m.theme.NoColor {
@@ -97,7 +118,6 @@ func (m Model) renderHeader(width, height int) string {
 
 	innerW := max(width-2, 24)
 
-	// Ultra-compact single-line header for very short or very narrow terminals.
 	if height < 20 || width < 60 {
 		left := m.theme.Brand.Render("DENVORA SENTINEL") + m.theme.Muted.Render(" v"+ver)
 		if width >= 72 {
@@ -108,7 +128,6 @@ func (m Model) renderHeader(width, height int) string {
 		return m.theme.Header.Width(width).Render(left + strings.Repeat(" ", gap) + right)
 	}
 
-	// Compact two-line monochrome lockup when terminal width/height is constrained.
 	if width < wideBreakpoint || height < 27 {
 		emblem := "[D]"
 		if !m.theme.NoColor {
@@ -131,7 +150,6 @@ func (m Model) renderHeader(width, height int) string {
 		return m.theme.Header.Width(width).Render(lines)
 	}
 
-	// Full metallic monochrome Denvora emblem + block wordmark + right-aligned metrics.
 	var logoRows []string
 	if m.theme.NoColor {
 		logoRows = []string{
@@ -199,7 +217,6 @@ func (m Model) renderNav(width, height int) string {
 		return lipgloss.JoinHorizontal(lipgloss.Top, tabs...)
 	}
 
-	// On very short terminals (< 21 lines), use single-line compact pill strip to save 2 vertical rows.
 	if height >= 21 {
 		row := renderTabs(tabTitles)
 		if lipgloss.Width(row) <= width {
@@ -211,7 +228,6 @@ func (m Model) renderNav(width, height int) string {
 		}
 	}
 
-	// Single-line compact horizontal bar when narrow or short.
 	var inline []string
 	for i, title := range shortTitles {
 		label := fmt.Sprintf("[%d %s]", i+1, title)
@@ -229,28 +245,28 @@ func (m Model) renderNav(width, height int) string {
 	return fmt.Sprintf(" [%d/%d] %s  (1-7 switch)", int(m.activeTab)+1, len(tabTitles), tabTitles[m.activeTab])
 }
 
-func (m Model) renderBody(width, height int) string {
+func (m Model) renderBody(width, height, bodyAvailH int) string {
 	switch m.activeTab {
 	case TabDashboard:
-		return m.renderDashboard(width, height)
+		return m.renderDashboard(width, height, bodyAvailH)
 	case TabFindings:
-		return m.renderFindings(width, height)
+		return m.renderFindings(width, bodyAvailH)
 	case TabScans:
-		return m.renderScans(width, height)
+		return m.renderScans(width, bodyAvailH)
 	case TabDomain:
-		return m.renderDomain(width)
+		return m.renderDomain(width, bodyAvailH)
 	case TabModules:
-		return m.renderModules(width, height)
+		return m.renderModules(width, bodyAvailH)
 	case TabReports:
-		return m.renderReports(width)
+		return m.renderReports(width, bodyAvailH)
 	case TabSettings:
-		return m.renderSettings(width)
+		return m.renderSettings(width, bodyAvailH)
 	default:
-		return m.renderDashboard(width, height)
+		return m.renderDashboard(width, height, bodyAvailH)
 	}
 }
 
-func (m Model) renderDashboard(width, height int) string {
+func (m Model) renderDashboard(width, height, bodyAvailH int) string {
 	fullW := max(width-2, 24)
 
 	target := styles.TruncatePath(m.snapshot.Target, max(width-36, 16))
@@ -272,6 +288,7 @@ func (m Model) renderDashboard(width, height int) string {
 		fmt.Sprintf("Findings: %d", m.snapshot.Summary.TotalFindings),
 		fmt.Sprintf("Files:    %d scanned", m.snapshot.Summary.FilesScanned),
 		fmt.Sprintf("Skipped:  %d", m.snapshot.Summary.FilesSkipped),
+		fmt.Sprintf("Target:   %s", styles.TruncatePath(target, 18)),
 	}, "\n")
 
 	sev := strings.Join([]string{
@@ -280,6 +297,7 @@ func (m Model) renderDashboard(width, height int) string {
 		fmt.Sprintf("%s %d", m.theme.SeverityLabel("high"), m.snapshot.Summary.BySeverity.High),
 		fmt.Sprintf("%s  %d", m.theme.SeverityLabel("medium"), m.snapshot.Summary.BySeverity.Medium),
 		fmt.Sprintf("%s  %d", m.theme.SeverityLabel("low"), m.snapshot.Summary.BySeverity.Low),
+		fmt.Sprintf("%s %d", m.theme.SeverityLabel("info"), m.snapshot.Summary.BySeverity.Info),
 	}, "\n")
 
 	compactCards := height < 28
@@ -306,11 +324,10 @@ func (m Model) renderDashboard(width, height int) string {
 	}
 	mods := strings.Join(modLines, "\n")
 
-	cardHeight := max(len(modLines), 5)
+	cardHeight := max(len(modLines), 6)
 	var grid string
 	switch {
 	case width >= wideBreakpoint:
-		// 3 bordered cards (+6) + 2 single-space gaps (+2) = 8 total overhead so right edges sit flush.
 		avail := max(width-8, 60)
 		w1 := avail / 3
 		w2 := avail / 3
@@ -324,18 +341,16 @@ func (m Model) renderDashboard(width, height int) string {
 			m.theme.Panel.Width(w3).Height(cardHeight).Render(mods),
 		)
 	case width >= mediumBreakpoint:
-		// 2 top cards (+4) + 1 space gap (+1) = 5 overhead; modules card full width below.
 		avail := max(width-5, 44)
 		w1 := avail / 2
 		w2 := avail - w1
 		top := lipgloss.JoinHorizontal(
 			lipgloss.Top,
-			m.theme.Panel.Width(w1).Height(5).Render(overview),
+			m.theme.Panel.Width(w1).Height(6).Render(overview),
 			" ",
-			m.theme.Panel.Width(w2).Height(5).Render(sev),
+			m.theme.Panel.Width(w2).Height(6).Render(sev),
 		)
 		if compactCards {
-			// Compact single-line module + workspace strip on tight vertical viewports to keep all panels visible.
 			grid = top + "\n" + " " + m.theme.PanelTitle.Render("MODULES:") + m.theme.Muted.Render(truncateLine(
 				fmt.Sprintf(" %d active (tab 5)  |  TARGET: %s (%s)", len(m.snapshot.Modules), target, modeLabel), fullW))
 		} else {
@@ -344,8 +359,8 @@ func (m Model) renderDashboard(width, height int) string {
 	default:
 		if height < 22 {
 			grid = m.theme.Panel.Width(fullW).Render(strings.Join([]string{
-				overview,
-				"",
+				m.theme.PanelTitle.Render("SCAN OVERVIEW"),
+				fmt.Sprintf("Scans: %d  |  Findings: %d  |  Files: %d", len(m.snapshot.RecentScans), m.snapshot.Summary.TotalFindings, m.snapshot.Summary.FilesScanned),
 				m.theme.PanelTitle.Render("MODULES: ") + fmt.Sprintf("%d active (see tab 5)", len(m.snapshot.Modules)),
 			}, "\n"))
 		} else {
@@ -356,33 +371,6 @@ func (m Model) renderDashboard(width, height int) string {
 			}, "\n")
 		}
 	}
-
-	maxRecent := 5
-	switch {
-	case height < 22:
-		maxRecent = 1
-	case height < 28:
-		maxRecent = 2
-	case height < 34:
-		maxRecent = 3
-	}
-
-	var recent []string
-	recent = append(recent, m.theme.PanelTitle.Render(recentTitle))
-	if len(m.snapshot.RecentScans) == 0 {
-		recent = append(recent, m.theme.Muted.Render("No scan history yet. Press s to scan or d to check a domain/URL."))
-	}
-	pathColW := clamp(fullW-34, 14, 42)
-	for i, sc := range m.snapshot.RecentScans {
-		if i >= maxRecent {
-			break
-		}
-		recent = append(recent, fmt.Sprintf("%-9s %-*s findings=%d",
-			strings.ToUpper(string(sc.Status)),
-			pathColW, styles.TruncatePath(sc.Target, pathColW),
-			sc.FindingCount))
-	}
-	recentBox := m.theme.Panel.Width(fullW).Render(strings.Join(recent, "\n"))
 
 	var scopeNote string
 	if height < 26 {
@@ -401,14 +389,53 @@ func (m Model) renderDashboard(width, height int) string {
 		scopeNote = m.theme.Panel.Width(fullW).Render(strings.Join(scopeLines, "\n"))
 	}
 
+	gridH := lipgloss.Height(grid)
+	scopeH := lipgloss.Height(scopeNote)
+	metaLine := ""
+	metaH := 0
 	if height >= 26 {
-		meta := " " + m.theme.Muted.Render(truncateLine(fmt.Sprintf("WORKSPACE: %s   |   MODE: %s", target, modeLabel), fullW))
-		return meta + "\n" + grid + "\n" + recentBox + "\n" + scopeNote
+		metaLine = " " + m.theme.Muted.Render(truncateLine(fmt.Sprintf("WORKSPACE: %s   |   MODE: %s", target, modeLabel), fullW))
+		metaH = 1
+	}
+
+	// Stretch RECENT SCANS panel to absorb remaining vertical space cleanly down to Quick Input.
+	recentOuterBudget := max(bodyAvailH-gridH-scopeH-metaH, 3)
+	recentInnerH := max(recentOuterBudget-2, 1)
+	maxRecent := max(recentInnerH-1, 1)
+	if m.height == 0 {
+		maxRecent = 5
+		recentInnerH = 0
+	}
+
+	var recent []string
+	recent = append(recent, m.theme.PanelTitle.Render(recentTitle))
+	if len(m.snapshot.RecentScans) == 0 {
+		recent = append(recent, m.theme.Muted.Render("No scan history yet. Press s to scan or d to check a domain/URL."))
+	}
+	pathColW := clamp(fullW-34, 14, 48)
+	for i, sc := range m.snapshot.RecentScans {
+		if i >= maxRecent {
+			break
+		}
+		recent = append(recent, fmt.Sprintf("%-9s %-*s findings=%d",
+			strings.ToUpper(string(sc.Status)),
+			pathColW, styles.TruncatePath(sc.Target, pathColW),
+			sc.FindingCount))
+	}
+
+	recentStyle := m.theme.Panel.Width(fullW)
+	if recentInnerH > 0 {
+		recentStyle = recentStyle.Height(recentInnerH)
+	}
+	recentBox := recentStyle.Render(strings.Join(recent, "\n"))
+
+	if metaLine != "" {
+		return metaLine + "\n" + grid + "\n" + recentBox + "\n" + scopeNote
 	}
 	return grid + "\n" + recentBox + "\n" + scopeNote
 }
 
-func (m Model) renderFindings(width, height int) string {
+func (m Model) renderFindings(width, bodyAvailH int) string {
 	fullW := max(width-2, 24)
 	var lines []string
 	searchLabel := "Filter (/): " + m.search.View()
@@ -420,16 +447,35 @@ func (m Model) renderFindings(width, height int) string {
 	list := m.filteredFindings()
 	if len(list) == 0 {
 		lines = append(lines, m.theme.Muted.Render("No findings match the current filter. Press Esc to clear."))
-		return m.theme.Panel.Width(fullW).Render(strings.Join(lines, "\n"))
+		style := m.theme.Panel.Width(fullW)
+		if m.height > 0 {
+			style = style.Height(max(bodyAvailH-2, 4))
+		}
+		return style.Render(strings.Join(lines, "\n"))
 	}
 
-	maxRows := max(height-15, 4)
-	if m.showDetail {
-		maxRows = max(height-24, 3)
+	detailH := 0
+	var detailBox string
+	if m.showDetail && m.cursor >= 0 && m.cursor < len(list) {
+		f := list[m.cursor]
+		detail := strings.Join([]string{
+			m.theme.PanelTitle.Render("FINDING DETAIL"),
+			fmt.Sprintf("ID:          %s", f.ID),
+			fmt.Sprintf("Rule/Module: %s (%s)", f.RuleID, f.Module),
+			fmt.Sprintf("Severity:    %s   Confidence: %s", f.Severity, f.Confidence),
+			fmt.Sprintf("Location:    %s:%d", styles.SanitizeText(f.Path), f.Line),
+			fmt.Sprintf("Evidence:    %s", truncateLine(styles.SanitizeText(f.Evidence), fullW-16)),
+			fmt.Sprintf("Remediation: %s", truncateLine(styles.SanitizeText(f.Remediation), fullW-16)),
+		}, "\n")
+		detailBox = m.theme.Panel.Width(fullW).Render(detail)
+		detailH = lipgloss.Height(detailBox) + 1
 	}
+
+	listInnerH := max(bodyAvailH-detailH-2, 4)
+	maxRows := max(listInnerH-3, 3)
 	start, end := visibleWindow(m.cursor, len(list), maxRows)
-	titleBudget := clamp(fullW-44, 16, 48)
-	pathBudget := clamp(fullW-54, 12, 28)
+	titleBudget := clamp(fullW-44, 16, 54)
+	pathBudget := clamp(fullW-54, 12, 32)
 
 	for i := start; i < end; i++ {
 		f := list[i]
@@ -451,27 +497,21 @@ func (m Model) renderFindings(width, height int) string {
 		lines = append(lines, row)
 	}
 	if end < len(list) || start > 0 {
-		lines = append(lines, m.theme.Muted.Render(fmt.Sprintf("Showing %d-%d of %d findings (Up/Down scroll)", start+1, end, len(list))))
+		lines = append(lines, m.theme.Muted.Render(fmt.Sprintf("Showing %d-%d of %d findings (Up/Down scroll, Enter detail)", start+1, end, len(list))))
 	}
 
-	out := m.theme.Panel.Width(fullW).Render(strings.Join(lines, "\n"))
-	if m.showDetail && m.cursor >= 0 && m.cursor < len(list) {
-		f := list[m.cursor]
-		detail := strings.Join([]string{
-			m.theme.PanelTitle.Render("FINDING DETAIL"),
-			fmt.Sprintf("ID:          %s", f.ID),
-			fmt.Sprintf("Rule/Module: %s (%s)", f.RuleID, f.Module),
-			fmt.Sprintf("Severity:    %s   Confidence: %s", f.Severity, f.Confidence),
-			fmt.Sprintf("Location:    %s:%d", styles.SanitizeText(f.Path), f.Line),
-			fmt.Sprintf("Evidence:    %s", truncateLine(styles.SanitizeText(f.Evidence), fullW-16)),
-			fmt.Sprintf("Remediation: %s", truncateLine(styles.SanitizeText(f.Remediation), fullW-16)),
-		}, "\n")
-		out += "\n" + m.theme.Panel.Width(fullW).Render(detail)
+	panelStyle := m.theme.Panel.Width(fullW)
+	if m.height > 0 {
+		panelStyle = panelStyle.Height(listInnerH)
+	}
+	out := panelStyle.Render(strings.Join(lines, "\n"))
+	if detailBox != "" {
+		out += "\n" + detailBox
 	}
 	return out
 }
 
-func (m Model) renderScans(width, height int) string {
+func (m Model) renderScans(width, bodyAvailH int) string {
 	fullW := max(width-2, 24)
 	var lines []string
 	scansTitle := "SCAN HISTORY"
@@ -482,9 +522,9 @@ func (m Model) renderScans(width, height int) string {
 	if len(m.snapshot.RecentScans) == 0 {
 		lines = append(lines, m.theme.Muted.Render("No scans recorded yet. Press s or r to start a scan."))
 	} else {
-		maxRows := max(height-14, 4)
+		maxRows := max(bodyAvailH-4, 4)
 		start, end := visibleWindow(m.cursor, len(m.snapshot.RecentScans), maxRows)
-		pathW := clamp(fullW-48, 12, 32)
+		pathW := clamp(fullW-48, 12, 42)
 		for i := start; i < end; i++ {
 			sc := m.snapshot.RecentScans[i]
 			prefix := "  "
@@ -500,56 +540,150 @@ func (m Model) renderScans(width, height int) string {
 			lines = append(lines, row)
 		}
 	}
-	return m.theme.Panel.Width(fullW).Render(strings.Join(lines, "\n"))
+	style := m.theme.Panel.Width(fullW)
+	if m.height > 0 {
+		style = style.Height(max(bodyAvailH-2, 4))
+	}
+	return style.Render(strings.Join(lines, "\n"))
 }
 
-func (m Model) renderDomain(width int) string {
+func (m Model) renderDomain(width, bodyAvailH int) string {
 	fullW := max(width-2, 24)
+	innerTextW := max(fullW-4, 20)
 	var lines []string
 	lines = append(lines, m.theme.PanelTitle.Render("DOMAIN & URL SAFETY INSPECTOR"))
 
 	if m.domainEditing {
 		lines = append(lines, "Target (d): "+m.domainInput.View())
 	} else {
-		lines = append(lines, m.theme.Muted.Render("Press d to inspect a domain/URL interactively (CLI: dvs check <host|url>)"))
+		lines = append(lines, m.theme.Muted.Render("Press d to inspect any domain/URL  |  Up/Down scroll details  |  CLI: dvs check <host|url>"))
 	}
 
 	da := m.snapshot.DomainAssessment
 	if da == nil {
-		lines = append(lines, "", m.theme.Muted.Render("No domain or URL has been inspected in this session yet."))
-		return m.theme.Panel.Width(fullW).Render(strings.Join(lines, "\n"))
+		lines = append(lines,
+			"",
+			m.theme.Muted.Render("No domain or URL has been inspected in this session yet."),
+			m.theme.Muted.Render("Tip: Press `d`, type e.g. `https://example.com` or `github.com`, then press Enter."),
+		)
+		style := m.theme.Panel.Width(fullW)
+		if m.height > 0 {
+			style = style.Height(max(bodyAvailH-2, 6))
+		}
+		return style.Render(strings.Join(lines, "\n"))
 	}
 
-	lines = append(lines,
-		"",
-		fmt.Sprintf("Target:  %s (%s)", styles.SanitizeText(da.Target), styles.SanitizeText(da.Kind)),
-		fmt.Sprintf("Verdict: %s   Risk Score: %d/100", m.domainVerdictLabel(da.Verdict), da.RiskScore),
+	var reportLines []string
+	reportLines = append(reportLines,
+		fmt.Sprintf("Target:   %s (%s)", styles.SanitizeText(da.Target), styles.SanitizeText(da.Kind)),
+		fmt.Sprintf("Verdict:  %s   Risk Score: %d/100", m.domainVerdictLabel(da.Verdict), da.RiskScore),
 	)
 	if len(da.ResolvedIPs) > 0 {
-		lines = append(lines, fmt.Sprintf("IPs:     %s", truncateLine(styles.SanitizeText(strings.Join(da.ResolvedIPs, ", ")), fullW-12)))
+		reportLines = append(reportLines, fmt.Sprintf("IPs:      %s", truncateLine(styles.SanitizeText(strings.Join(da.ResolvedIPs, ", ")), innerTextW-10)))
 	}
 	if da.FinalURL != "" && da.FinalURL != da.Target {
-		lines = append(lines, fmt.Sprintf("Final:   %s", truncateLine(styles.SanitizeText(da.FinalURL), fullW-12)))
+		reportLines = append(reportLines, fmt.Sprintf("Final:    %s", truncateLine(styles.SanitizeText(da.FinalURL), innerTextW-10)))
+	}
+	if len(da.RedirectChain) > 0 {
+		reportLines = append(reportLines, fmt.Sprintf("Chain:    %s", truncateLine(styles.SanitizeText(strings.Join(da.RedirectChain, " -> ")), innerTextW-10)))
 	}
 
 	if len(da.Engines) > 0 {
-		lines = append(lines, "", m.theme.PanelTitle.Render("ENGINE BREAKDOWN"))
+		reportLines = append(reportLines, "", m.theme.PanelTitle.Render("ENGINE BREAKDOWN & EVIDENCE"))
 		for _, eng := range da.Engines {
-			lines = append(lines, fmt.Sprintf("  %-11s [%-11s] %s", eng.Name, eng.Status, truncateLine(styles.SanitizeText(eng.Summary), fullW-30)))
+			badge := m.engineStatusLabel(eng.Status)
+			summaryLine := fmt.Sprintf("  %-11s %s %s", eng.Name, badge, styles.SanitizeText(eng.Summary))
+			if eng.ScoreImpact > 0 {
+				summaryLine += fmt.Sprintf(" (+%d risk, %dms)", eng.ScoreImpact, eng.DurationMs)
+			} else if eng.DurationMs > 0 {
+				summaryLine += fmt.Sprintf(" (%dms)", eng.DurationMs)
+			}
+			reportLines = append(reportLines, wrapText(summaryLine, innerTextW)...)
+			for _, d := range eng.Details {
+				for _, wLine := range wrapText("      - "+styles.SanitizeText(d), innerTextW) {
+					reportLines = append(reportLines, m.theme.Muted.Render(wLine))
+				}
+			}
+		}
+	}
+
+	domFindings := m.domainRelatedFindings(da.Target)
+	reportLines = append(reportLines, "", m.theme.PanelTitle.Render(fmt.Sprintf("DETECTED SECURITY FINDINGS & REMEDIATION (%d)", len(domFindings))))
+	if len(domFindings) == 0 {
+		reportLines = append(reportLines, "  "+m.theme.Ready.Render("No suspicious indicators or vulnerabilities flagged across inspected engines."))
+	} else {
+		for _, f := range domFindings {
+			head := fmt.Sprintf("  %s %s — %s", m.theme.SeverityLabel(f.Severity), f.RuleID, styles.SanitizeText(f.Title))
+			reportLines = append(reportLines, wrapText(head, innerTextW)...)
+			if f.Evidence != "" {
+				for _, wLine := range wrapText("      Evidence: "+styles.SanitizeText(f.Evidence), innerTextW) {
+					reportLines = append(reportLines, m.theme.Muted.Render(wLine))
+				}
+			}
+			if f.Remediation != "" {
+				reportLines = append(reportLines, wrapText("      Fix:      "+styles.SanitizeText(f.Remediation), innerTextW)...)
+			}
 		}
 	}
 
 	if len(da.TechStack) > 0 {
-		lines = append(lines, "", m.theme.PanelTitle.Render("DETECTED INFRASTRUCTURE & TECH CLUES"))
+		reportLines = append(reportLines, "", m.theme.PanelTitle.Render("DETECTED INFRASTRUCTURE & TECH CLUES"))
 		for _, t := range da.TechStack {
-			lines = append(lines, fmt.Sprintf("  %-16s %-20s %s",
+			line := fmt.Sprintf("  %-16s %-20s %s",
 				styles.SanitizeText(t.Name),
 				"["+styles.SanitizeText(t.Category)+"]",
-				truncateLine(styles.SanitizeText(t.Evidence), fullW-42)))
+				styles.SanitizeText(t.Evidence))
+			reportLines = append(reportLines, wrapText(line, innerTextW)...)
 		}
 	}
 
-	return m.theme.Panel.Width(fullW).Render(strings.Join(lines, "\n"))
+	// Scrollable window inside Domain panel so rich details fit cleanly inside any terminal height.
+	innerPanelH := max(bodyAvailH-2, 8)
+	if m.height == 0 {
+		lines = append(lines, "")
+		lines = append(lines, reportLines...)
+		return m.theme.Panel.Width(fullW).Render(strings.Join(lines, "\n"))
+	}
+
+	fixedHeaderLines := len(lines) + 1 // +1 for blank separator line
+	availReportRows := max(innerPanelH-fixedHeaderLines-1, 3)
+	if len(reportLines) <= availReportRows {
+		lines = append(lines, "")
+		lines = append(lines, reportLines...)
+	} else {
+		start := clamp(m.domainScroll, 0, len(reportLines)-availReportRows)
+		end := min(start+availReportRows, len(reportLines))
+		lines = append(lines, m.theme.Muted.Render(fmt.Sprintf("Lines %d-%d of %d (Up/Down/PgUp/PgDn to scroll)", start+1, end, len(reportLines))))
+		lines = append(lines, reportLines[start:end]...)
+	}
+
+	return m.theme.Panel.Width(fullW).Height(innerPanelH).Render(strings.Join(lines, "\n"))
+}
+
+func (m Model) domainRelatedFindings(target string) []findings.Finding {
+	if len(m.snapshot.Findings) == 0 {
+		return nil
+	}
+	var matched []findings.Finding
+	for _, f := range m.snapshot.Findings {
+		if f.Module == "domain" || (target != "" && strings.EqualFold(f.Path, target)) {
+			matched = append(matched, f)
+		}
+	}
+	return matched
+}
+
+func (m Model) engineStatusLabel(status string) string {
+	switch strings.ToUpper(strings.TrimSpace(status)) {
+	case "PASS":
+		return m.theme.Ready.Render("[PASS]       ")
+	case "WARN":
+		return m.theme.SeverityLabel("medium") + "        "
+	case "FAIL":
+		return m.theme.SeverityLabel("critical") + "       "
+	default:
+		return m.theme.Muted.Render(fmt.Sprintf("[%-11s]", strings.ToUpper(status)))
+	}
 }
 
 func (m Model) domainVerdictLabel(verdict string) string {
@@ -563,12 +697,12 @@ func (m Model) domainVerdictLabel(verdict string) string {
 	}
 }
 
-func (m Model) renderModules(width, height int) string {
+func (m Model) renderModules(width, bodyAvailH int) string {
 	fullW := max(width-2, 24)
 	var lines []string
 	lines = append(lines, m.theme.PanelTitle.Render("SECURITY MODULES"))
-	descW := clamp(fullW-40, 14, 72)
-	maxRows := max(height-14, 4)
+	descW := clamp(fullW-40, 14, 90)
+	maxRows := max(bodyAvailH-4, 4)
 	start, end := visibleWindow(m.cursor, len(m.snapshot.Modules), maxRows)
 	for i := start; i < end; i++ {
 		mod := m.snapshot.Modules[i]
@@ -584,10 +718,14 @@ func (m Model) renderModules(width, height int) string {
 		}
 		lines = append(lines, row)
 	}
-	return m.theme.Panel.Width(fullW).Render(strings.Join(lines, "\n"))
+	style := m.theme.Panel.Width(fullW)
+	if m.height > 0 {
+		style = style.Height(max(bodyAvailH-2, 4))
+	}
+	return style.Render(strings.Join(lines, "\n"))
 }
 
-func (m Model) renderReports(width int) string {
+func (m Model) renderReports(width, bodyAvailH int) string {
 	fullW := max(width-2, 24)
 	lines := []string{
 		m.theme.PanelTitle.Render("REPORT EXPORTS"),
@@ -599,10 +737,14 @@ func (m Model) renderReports(width int) string {
 		"",
 		m.theme.Muted.Render("All exports enforce secret redaction prior to serialization and persistence."),
 	}
-	return m.theme.Panel.Width(fullW).Render(strings.Join(lines, "\n"))
+	style := m.theme.Panel.Width(fullW)
+	if m.height > 0 {
+		style = style.Height(max(bodyAvailH-2, 6))
+	}
+	return style.Render(strings.Join(lines, "\n"))
 }
 
-func (m Model) renderSettings(width int) string {
+func (m Model) renderSettings(width, bodyAvailH int) string {
 	fullW := max(width-2, 24)
 	cfg := m.snapshot.Config.Config
 	src := m.snapshot.Config.ConfigPath
@@ -627,7 +769,11 @@ func (m Model) renderSettings(width int) string {
 		"  - Pass --offline to disable live DNS, RDAP, TLS, HTTP, OSV, and Threat-Intel lookups.",
 		"  - Pass --max-file-size or --fail-on to tune scan boundaries and CI exit gates.",
 	}
-	return m.theme.Panel.Width(fullW).Render(strings.Join(lines, "\n"))
+	style := m.theme.Panel.Width(fullW)
+	if m.height > 0 {
+		style = style.Height(max(bodyAvailH-2, 6))
+	}
+	return style.Render(strings.Join(lines, "\n"))
 }
 
 func (m Model) renderHelpModal(width, height int) string {
@@ -635,7 +781,7 @@ func (m Model) renderHelpModal(width, height int) string {
 		m.theme.PanelTitle.Render("KEYBOARD SHORTCUTS"),
 		"  1 - 7             Jump directly to Dashboard..Settings",
 		"  Tab / Left/Right  Switch tabs",
-		"  Up/Down / j / k   Move list selection",
+		"  Up/Down / j / k   Move list selection / scroll Domain report",
 		"  Enter             Open details / submit prompt",
 		"  /                 Search findings",
 		"  d                 Inspect domain or URL safety",
@@ -656,17 +802,16 @@ func (m Model) renderHelpModal(width, height int) string {
 		"  explicit authorization to inspect. Narrow scope via .dvsignore,",
 		"  --offline (no live network probes), or --max-file-size.",
 	}
-	if height > 0 && height < 28 && len(lines) > height-6 {
-		// Preserve section headers and core warning on very short screens cleanly.
+	if height > 0 && height < 24 {
 		lines = []string{
 			m.theme.PanelTitle.Render("KEYBOARD SHORTCUTS"),
-			"  1-7 Tabs | s/r Scan | d Domain/URL | / Search | Enter Details | ? Close | q Quit",
+			"  1-7 Tabs | s/r Scan | d Domain | / Search | Enter Detail | ? Help | q Quit",
 			"",
 			m.theme.PanelTitle.Render("CLI COMMAND QUICK GUIDE"),
-			"  dvs check <target> | dvs scan <dir> | dvs domain <host> | dvs sbom | dvs update",
+			"  dvs check <target> | dvs scan | dvs domain | dvs sbom | dvs update",
 			"",
 			m.theme.PanelTitle.Render("SCOPE & AUTHORIZATION WARNING"),
-			"  Scan only targets you own/have permission for (.dvsignore / --offline / --exclude).",
+			"  Scan only authorized targets (.dvsignore / --offline / --exclude).",
 		}
 	}
 	modalW := clamp(width-4, 34, 78)
@@ -682,7 +827,14 @@ func (m Model) renderQuickBar(width int) string {
 	case m.searching:
 		body = m.theme.Brand.Render("FILTER (/): ") + m.search.View() + "  " + m.theme.Muted.Render("[Enter apply | Esc clear]")
 	default:
-		if width < 96 {
+		if m.height > 0 && m.height < 22 {
+			return " " + m.theme.Muted.Render("Quick > ") +
+				m.theme.Text.Render("d") + m.theme.Muted.Render(" Domain  ") +
+				m.theme.Text.Render("s") + m.theme.Muted.Render(" Scan  ") +
+				m.theme.Text.Render("/") + m.theme.Muted.Render(" Search  ") +
+				m.theme.Text.Render("?") + m.theme.Muted.Render(" Help")
+		}
+		if width < 108 {
 			body = m.theme.Muted.Render("Quick > ") +
 				m.theme.Text.Render("d") + m.theme.Muted.Render(" Domain  ") +
 				m.theme.Text.Render("s") + m.theme.Muted.Render(" Scan  ") +
@@ -718,6 +870,26 @@ func truncateLine(s string, maxLen int) string {
 		return s[:maxLen]
 	}
 	return s[:maxLen-3] + "..."
+}
+
+func wrapText(s string, maxLen int) []string {
+	if maxLen <= 12 || len(s) <= maxLen {
+		return []string{s}
+	}
+	var out []string
+	rem := s
+	for len(rem) > maxLen {
+		cut := strings.LastIndexByte(rem[:maxLen], ' ')
+		if cut <= 12 {
+			cut = maxLen
+		}
+		out = append(out, rem[:cut])
+		rem = "        " + strings.TrimLeft(rem[cut:], " ")
+	}
+	if rem != "" {
+		out = append(out, rem)
+	}
+	return out
 }
 
 func clamp(v, lo, hi int) int {

@@ -16,7 +16,7 @@ Verify any downloaded release archive before running it:
 
 ```bash
 # Verify cryptographic SLSA build provenance against the official repository workflow
-gh attestation verify denvora-sentinel_1.5.2_windows_amd64.zip --owner ardenpratamamaskuri404
+gh attestation verify denvora-sentinel_1.5.3_windows_amd64.zip --owner ardenpratamamaskuri404
 # Or verify SHA-256 checksums
 sha256sum -c SHA256SUMS --ignore-missing
 ```
@@ -24,13 +24,13 @@ sha256sum -c SHA256SUMS --ignore-missing
 Verify the official container image provenance:
 
 ```bash
-gh attestation verify oci://ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.2 --owner ardenpratamamaskuri404
+gh attestation verify oci://ghcr.io/ardenpratamamaskuri404/denvora-sentinel:1.5.3 --owner ardenpratamamaskuri404
 ```
 
 For zero-trust verification, you can build directly from audited source code:
 
 ```bash
-git clone --branch v1.5.2 --depth 1 https://github.com/ardenpratamamaskuri404/denvora-sentinel.git
+git clone --branch v1.5.3 --depth 1 https://github.com/ardenpratamamaskuri404/denvora-sentinel.git
 cd denvora-sentinel && CGO_ENABLED=0 go build -trimpath -buildvcs=false ./cmd/dvs
 ```
 

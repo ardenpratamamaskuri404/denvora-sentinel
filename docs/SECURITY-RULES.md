@@ -1,7 +1,7 @@
 # Security Rules and Detection Policy
 
 **Purpose:** Define how Sentinel detects, classifies, redacts, and communicates security findings.  
-**Status:** Baseline policy frozen for Phase 0 / `v0.x`
+**Status:** Active policy (`Phase 0` → `v1.5.3`)
 
 ## 1. Core policy
 
@@ -162,16 +162,21 @@ When implemented (`v0.6` / `v1.5`):
 - Avoid claims that simple pattern matching proves exploitability.
 - Include language and framework scope for each rule.
 
-## 10. Domain & URL Safety Inspector policy (`v0.5`)
+## 10. Domain, Payload & Threat-Intel Inspector policy (`v0.5` → `v1.5.3`)
 
-When implemented:
-- Perform strictly passive, non-intrusive checks (`lexical`, `dns`, `rdap`, `tls`, `http-headers`, `tech-fingerprint`).
-- Never execute remote JavaScript, download binary payloads, brute-force endpoints, or submit forms/exploits.
+- Perform strictly passive, non-intrusive checks (`lexical`, `dns` with `www.` apex fallback, `rdap`, `tls`, `http`, `tech`, and `threatintel` via keyless Cloudflare Security DoH `1.1.1.2` + optional `DVS_URLHAUS_AUTH_KEY`).
+- Inspect bounded HTTP responses (`<= 256 KiB`) passively without executing JavaScript or binaries to detect malicious indicators:
+  - `DOM-INTEL-001` (Domain blocked/sinkholed by Threat-Intel malware/phishing DNS or IOC feed)
+  - `DOM-HTTP-EXECUTABLE-PAYLOAD` (Executable dropper MIME or `.exe`/`.msi`/`.ps1`/`.vbs`/`.apk`/`.hta` download)
+  - `DOM-HTTP-HIDDEN-IFRAME` (Zero-dimension/hidden external third-party `<iframe>`)
+  - `DOM-HTTP-CREDENTIAL-EXFIL` (Password form posting credentials to an external host)
+  - `DOM-HTTP-OBFUSCATED-LOADER` (`eval(atob(...))` / `unescape` loader or external meta-refresh redirect)
+  - `DOM-HTTP-CRYPTOMINER` (Known browser cryptojacking script markers)
 - Enforce SSRF protections blocking redirects or resolutions to loopback, private RFC1918, or cloud-metadata (`169.254.169.254`) IP addresses by default.
-- Present an honest multi-engine breakdown and risk verdict (`SAFE`, `CAUTION`, `RISKY`) while stating that passive inspection cannot guarantee absolute site safety.
+- Present complete per-engine details, exact valid evidence, and actionable remediation alongside honest verdicts (`SAFE`, `CAUTION`, `RISKY`).
 - Support `--offline` mode for zero-network lexical/homograph/typosquatting analysis.
 
-## 10. False-positive management
+## 11. False-positive management
 
 - Include confidence and evidence.
 - Allow narrowly scoped suppressions with a mandatory `reason` in `.dvs.yaml` allowlists (`allowlist.paths` / `allowlist.rules`).
@@ -180,14 +185,14 @@ When implemented:
 - Test each rule against positive, negative, and false-positive fixtures.
 - Track known false-positive cases in rule documentation.
 
-## 11. Reporting and privacy
+## 12. Reporting and privacy
 
 - Redact secrets before display, logging, persistence, or export.
 - Avoid collecting telemetry by default.
 - Keep scan history local and optional.
 - Do not upload project contents.
-- Explain any future network requests and their purpose.
+- Explain any network requests and support explicit `--offline` flags.
 
-## 12. Safe-use boundary
+## 13. Safe-use boundary
 
 Use Sentinel only against local files and systems you own or are explicitly authorized to assess. The product must not add features for credential use, unauthorized access, stealth, evasion, persistence, exploitation, or disruption.

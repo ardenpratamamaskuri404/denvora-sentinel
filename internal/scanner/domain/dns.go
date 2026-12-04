@@ -141,7 +141,15 @@ func AnalyzeDNS(ctx context.Context, target Target, resolver DNSResolver) DNSOut
 		}
 	}
 
+	parentHost := ""
+	if strings.HasPrefix(target.Host, "www.") {
+		parentHost = strings.TrimPrefix(target.Host, "www.")
+	}
+
 	nsRecords, nsErr := resolver.LookupNS(ctx, target.Host)
+	if (nsErr != nil || len(nsRecords) == 0) && parentHost != "" {
+		nsRecords, nsErr = resolver.LookupNS(ctx, parentHost)
+	}
 	if nsErr == nil && len(nsRecords) > 0 {
 		nsHosts := make([]string, 0, len(nsRecords))
 		for _, ns := range nsRecords {
@@ -157,6 +165,9 @@ func AnalyzeDNS(ctx context.Context, target Target, resolver DNSResolver) DNSOut
 	}
 
 	mxRecords, mxErr := resolver.LookupMX(ctx, target.Host)
+	if (mxErr != nil || len(mxRecords) == 0) && parentHost != "" {
+		mxRecords, mxErr = resolver.LookupMX(ctx, parentHost)
+	}
 	if mxErr == nil && len(mxRecords) > 0 {
 		mxHosts := make([]string, 0, len(mxRecords))
 		for _, mx := range mxRecords {
@@ -174,16 +185,24 @@ func AnalyzeDNS(ctx context.Context, target Target, resolver DNSResolver) DNSOut
 	txtRecords, txtErr := resolver.LookupTXT(ctx, target.Host)
 	spfFound := false
 	spfPermissive := false
-	if txtErr == nil {
-		for _, rec := range txtRecords {
+	checkSPF := func(recs []string, labelSuffix string) {
+		for _, rec := range recs {
 			lower := strings.ToLower(strings.TrimSpace(rec))
 			if strings.HasPrefix(lower, "v=spf1") {
 				spfFound = true
-				details = append(details, "SPF: "+rec)
+				details = append(details, "SPF"+labelSuffix+": "+rec)
 				if strings.Contains(lower, "+all") {
 					spfPermissive = true
 				}
 			}
+		}
+	}
+	if txtErr == nil {
+		checkSPF(txtRecords, "")
+	}
+	if !spfFound && parentHost != "" {
+		if parentTXT, pErr := resolver.LookupTXT(ctx, parentHost); pErr == nil {
+			checkSPF(parentTXT, " ("+parentHost+")")
 		}
 	}
 
@@ -216,13 +235,21 @@ func AnalyzeDNS(ctx context.Context, target Target, resolver DNSResolver) DNSOut
 
 	dmarcRecords, dmarcErr := resolver.LookupTXT(ctx, "_dmarc."+target.Host)
 	dmarcFound := false
-	if dmarcErr == nil {
-		for _, rec := range dmarcRecords {
+	checkDMARC := func(recs []string, labelSuffix string) {
+		for _, rec := range recs {
 			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(rec)), "v=dmarc1") {
 				dmarcFound = true
-				details = append(details, "DMARC: "+rec)
+				details = append(details, "DMARC"+labelSuffix+": "+rec)
 				break
 			}
+		}
+	}
+	if dmarcErr == nil {
+		checkDMARC(dmarcRecords, "")
+	}
+	if !dmarcFound && parentHost != "" {
+		if pDMARC, pErr := resolver.LookupTXT(ctx, "_dmarc."+parentHost); pErr == nil {
+			checkDMARC(pDMARC, " (_dmarc."+parentHost+")")
 		}
 	}
 	if !dmarcFound {

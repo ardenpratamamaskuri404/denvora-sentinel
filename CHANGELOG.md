@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Future `v2.0`–`v3.0` cybersecurity suite expansions (IaC/CSPM, host hardening/YARA, plugin SDK — see [docs/ROADMAP.md](docs/ROADMAP.md)).
 
+## [1.5.3] - 2026-12-04
+
+### Added & Fixed
+- **Keyless Threat-Intel DNS + Passive Payload Inspection ([internal/scanner/domain](internal/scanner/domain)):**
+  - Switched default passive Threat-Intel engine to keyless **Cloudflare Security DoH (`1.1.1.2`)** malware/phishing DNS filtering (retaining optional `DVS_URLHAUS_AUTH_KEY` / `URLhaus` feed support cleanly without `HTTP 401` errors).
+  - Added passive HTTP payload & script risk checks (`DOM-HTTP-EXECUTABLE-PAYLOAD` for `.exe`/dropper binaries, `DOM-HTTP-HIDDEN-IFRAME` external hidden iframes, `DOM-HTTP-CREDENTIAL-EXFIL` cross-origin password forms, `DOM-HTTP-OBFUSCATED-LOADER`, and `DOM-HTTP-CRYPTOMINER`) plus explicit present/missing header lists.
+  - Added `www.` subdomain fallback to parent domain (`apex`) for DNS `NS`/`MX`/`SPF`/`DMARC` records so legitimate subdomains inherit apex email-posture checks accurately.
+- **Full-Screen Viewport-Docked TUI & Complete Domain Breakdown ([internal/tui/model](internal/tui/model)):**
+  - Expanded TUI body panels to stretch seamlessly across the full terminal height (`Quick Input` + `Footer` anchored cleanly to the bottom row with zero black dead space across `140x44`, `120x36`, `84x24`, and `56x18`).
+  - Fixed Dashboard `SEVERITY` counter to include `[INFO]` so breakdown totals match `Findings` 100%.
+  - Upgraded Tab `4 Domain` (`renderDomain`) to show full per-engine `Details`, detected domain security findings (`Evidence` + word-wrapped `Remediation`), redirect chains, infrastructure clues, and smooth keyboard scrolling (`Up`/`Down`/`PgUp`/`PgDn`).
+
 ## [1.5.2] - 2026-12-04
 
 ### Security

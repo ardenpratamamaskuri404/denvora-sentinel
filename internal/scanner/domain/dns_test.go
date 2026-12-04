@@ -84,4 +84,20 @@ func TestAnalyzeDNS(t *testing.T) {
 			t.Fatalf("expected WARN for +all SPF and missing DMARC, got %s", out.Result.Status)
 		}
 	})
+
+	t.Run("www subdomain inherits parent SPF and DMARC posture", func(t *testing.T) {
+		target, _ := NormalizeTarget("www.company.example", KindDomain)
+		resolver := mockDNSResolver{
+			hosts: map[string][]string{"www.company.example": {"93.184.216.34"}},
+			ns:    map[string][]*net.NS{"company.example": {{Host: "elsa.ns.cloudflare.com."}}},
+			txt: map[string][]string{
+				"company.example":        {"v=spf1 -all"},
+				"_dmarc.company.example": {"v=DMARC1; p=reject;"},
+			},
+		}
+		out := AnalyzeDNS(context.Background(), target, resolver)
+		if out.Result.Status != EnginePass || len(out.Findings) != 0 {
+			t.Fatalf("expected parent SPF/DMARC inheritance PASS, got status=%s findings=%+v", out.Result.Status, out.Findings)
+		}
+	})
 }

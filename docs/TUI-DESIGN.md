@@ -3,7 +3,7 @@
 **Interface:** Interactive Terminal UI  
 **Framework:** Bubble Tea  
 **Styling:** Lipgloss  
-**Status:** Active specification (`v1.5` UX overhaul)
+**Status:** Active specification (`v1.5.3` full-viewport monochrome UX)
 
 ## 1. Design intent
 
@@ -20,24 +20,27 @@ Aligned with the **Denvora Sentinel** obsidian-monochrome brand identity while p
 | Role | Hex Color | Usage |
 |---|---|---|
 | Background | `#0B0D10` | Main obsidian terminal background |
-| Surface | `#14181F` | Panels and selected areas |
-| Elevated surface | `#1D232D` | Focused panel and modal dialogs |
-| Primary text | `#ECEFF4` | Main crisp platinum-white text |
-| Muted text | `#949CA8` | Secondary labels and metadata |
-| Brand silver | `#C8CDD5` | Header brand mark & dividers |
-| Semantic ready / pass | `#65D66E` | Active nav indicator and `READY` / `PASS` states only |
-| Critical | `#F05B5B` | Critical severity |
-| High | `#F08A4B` | High severity |
-| Medium | `#E6C45A` | Medium severity |
-| Low | `#63A9E8` | Low severity |
-| Border | `#2A313D` | Panel boundaries |
+| Deep surface | `#0E1117` | Header and footer chrome |
+| Surface | `#14181F` | Panels and cards |
+| Elevated surface | `#1C222B` | Active tab, selected row, and modal dialogs |
+| Platinum | `#F8FAFC` | Logo top metallic highlight and active text |
+| Primary text | `#ECEFF4` | Crisp readable body text |
+| Brand silver | `#C8CDD5` | Logo mid tone, panel titles, active borders |
+| Brushed steel | `#7D8694` | Logo shadow tone and input prompt border |
+| Muted text | `#949CA8` | Secondary labels and evidence metadata |
+| Semantic ready / pass | `#65D66E` | `READY` dot and `[PASS]` status only |
+| Critical | `#F05B5B` | Critical severity `[CRIT]` |
+| High | `#F08A4B` | High severity `[HIGH]` |
+| Medium | `#E6C45A` | Medium severity `[MED]` |
+| Low | `#63A9E8` | Low severity `[LOW]` |
+| Border | `#2A313D` | Default panel boundaries |
 
 Use color semantically. Do not color every heading green; reserve `#65D66E` for active status/pass cues. Severity colors must always be accompanied by text labels or symbols (`[CRIT]`, `[HIGH]`, `[MED]`, `[LOW]`, `[INFO]`) so meaning is never color-only.
 
 ## 3. Layout concept
 
 ```text
- ▄▀▀█▄  │  ████▄  █████ ███  ██ ██   ██  ████  █████▄   █████    CLI v1.5.1  ● READY
+ ▄▀▀█▄  │  ████▄  █████ ███  ██ ██   ██  ████  █████▄   █████    CLI v1.5.3  ● READY
  █  ◆ █ │  ██  ██ ██▄▄  ████ ██ ██   ██ ██  ██ ██▄▄██▀ ██▄▄▄██   Target:  ./sample-app
  ▀▄▄█▀  │  ████▀  ██▄▄▄ ██ ████  ▀███▀   ████  ██  ██  ██   ██   Scans:   12 | Findings: 24
         │  S  E  N  T  I  N  E  L   ·  Inspect. Understand. Secure.  Mods: [████████] 100%
@@ -62,54 +65,42 @@ This is a layout guide, not a fixed pixel-perfect requirement. The implementatio
 ## 4. Main views
 
 ### Dashboard
-- Current project/target.
-- Last scan status and time.
-- Scan and finding totals.
-- Severity summary.
-- Enabled module status.
-- Recent scans.
-- Shortcut to start a scan.
+- Current project/target and workspace mode (`Live Local Core` / `Sample Preview`).
+- Total scans, findings, scanned/skipped file counts, and complete severity breakdown (`[CRIT]`, `[HIGH]`, `[MED]`, `[LOW]`, `[INFO]`).
+- Active modules status and recent scan history dynamically filling available viewport height.
+- Command guide and explicit scope/authorization warning card.
 
 ### Findings
 - Filter by severity, module, and confidence.
-- Search by title, rule ID, and path.
-- Open a detail view showing explanation, redacted evidence, location, and remediation.
+- Search (`/`) by title, rule ID, and path.
+- Press `Enter` for explanation, redacted evidence, location, and remediation.
 - Never reveal raw secrets.
 
 ### Scans
-- List recent scans.
-- Show target, status, duration, finding count, and timestamp.
-- Open a scan summary.
+- List recent scans with target, status, duration, and finding count.
 
-### Modules
-- List available modules and their status.
-- Show a short description and supported inputs.
-- Clearly distinguish implemented, experimental, and planned modules.
+### Domain
+- Press `d` from any tab to inspect a domain or HTTP/HTTPS URL interactively.
+- Shows overall verdict (`SAFE`, `CAUTION`, `RISKY`), risk score, IPs, redirect chain, per-engine breakdown + nested `Details` (`lexical`, `dns`, `rdap`, `tls`, `http`, `tech`, `threatintel`), detected domain findings with `Evidence` + `Fix` remediation, and tech clues (`↑`/`↓`/`PgUp`/`PgDn` scrolling).
 
-### Reports
-- Export a selected scan.
-- Choose JSON or HTML when supported.
-- Show output path and export status.
-
-### Settings
-- Configure exclusions, output path, history, and display preferences.
-- Never echo secret values.
-- Validate settings before saving.
+### Modules, Reports & Settings
+- Browse active modules (`5`), export formats including SARIF & CycloneDX/SPDX (`6`), and scope/safety controls (`7`).
 
 ## 5. Navigation and keyboard model
 
-Suggested global keys:
-- `Tab` / `Shift+Tab`: move between major regions.
-- `↑` / `↓`: move through lists.
-- `←` / `→`: change tabs or filters where applicable.
-- `Enter`: open/select.
-- `/`: search.
-- `?`: help.
-- `r`: start scan when available.
-- `Esc`: go back/close overlay.
-- `q`: quit from top-level view.
+Supported global keys:
+- `1`–`7`: jump directly to tabs `Dashboard`..`Settings`.
+- `Tab` / `Shift+Tab` / `←` / `→`: switch tabs.
+- `↑` / `↓` / `PgUp` / `PgDn` (`j`/`k`): move list selection or scroll Domain breakdown.
+- `Enter`: toggle detail view or submit prompt input.
+- `/`: search findings.
+- `d`: inspect domain/URL safety.
+- `s` / `r`: run local workspace scan.
+- `?`: open keyboard shortcuts, CLI quick guide, and scope warning overlay.
+- `Esc`: close modal/detail or clear active filter.
+- `q` / `Ctrl+C`: quit cleanly.
 
-Show available shortcuts in a persistent footer. Avoid hidden keyboard-only actions.
+The Quick Input bar and Footer remain docked flush to the bottom edge of the terminal viewport.
 
 ## 6. Responsive behavior
 

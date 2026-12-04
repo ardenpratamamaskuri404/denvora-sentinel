@@ -124,11 +124,11 @@
 
 Planned major expansions built modularly on top of the `v1.0` core (tracked in [GitHub Project #2](https://github.com/users/ardenpratamamaskuri404/projects/2)):
 
-### v1.5 — Deep AppSec, SBOM, Threat-Intel Feeds, UX & Supply-Chain Hardening *(Implemented in `v1.5.0`–`v1.5.2`)*
+### v1.5 — Deep AppSec, SBOM, Threat-Intel Feeds, UX & Supply-Chain Hardening *(Implemented in `v1.5.0`–`v1.5.3`)*
 - [x] Go AST SAST structural & intra-procedural taint checks (`AST-GO-001..003`) for command/SQL/file sinks, `InsecureSkipVerify`, and unbounded HTTP servers.
 - [x] SBOM generation (`CycloneDX 1.5` JSON and `SPDX 2.3` JSON via `dvs sbom`).
-- [x] Modular Threat-Intel IOC feed integration (`threatintel` engine) across `dvs domain`, `dvs url`, and `dvs check`.
-- [x] Smart unified target check (`dvs check`), SHA-256 verified self-updater (`dvs update`), and redesigned obsidian-silver monochrome TUI.
+- [x] Keyless Threat-Intel DNS (`Cloudflare Security DoH 1.1.1.2`) + optional `URLhaus` IOC feed (`DVS_URLHAUS_AUTH_KEY`), `www.` parent apex DNS posture inheritance, and passive HTTP payload/script malware inspection (`DOM-HTTP-EXECUTABLE-PAYLOAD`, `DOM-HTTP-HIDDEN-IFRAME`, `DOM-HTTP-CREDENTIAL-EXFIL`, `DOM-HTTP-OBFUSCATED-LOADER`, `DOM-HTTP-CRYPTOMINER`).
+- [x] Smart unified target check (`dvs check`), HTTPS origin-locked SHA-256 self-updater (`dvs update`), full-screen monochrome TUI with `[INFO]` counters and complete scrollable Domain findings breakdown.
 - [x] SLSA Build Provenance Attestation (`actions/attest-build-provenance`), deterministic reproducible archives (`SOURCE_DATE_EPOCH`), SHA-pinned CI actions & Docker digests, and tag protection (`TM-10`).
 
 ### v2.0 — Infrastructure, IaC & Authorized Cloud Posture
