@@ -237,10 +237,11 @@ func Summarize(filesScanned, filesSkipped int, list []Finding) Summary {
 
 // Report is the top-level versioned JSON output envelope.
 type Report struct {
-	SchemaVersion string       `json:"schema_version"`
-	Tool          ToolInfo     `json:"tool"`
-	Scan          Scan         `json:"scan"`
-	Summary       Summary      `json:"summary"`
-	Findings      []Finding    `json:"findings"`
-	Diagnostics   []Diagnostic `json:"diagnostics"`
+	SchemaVersion    string            `json:"schema_version"`
+	Tool             ToolInfo          `json:"tool"`
+	Scan             Scan              `json:"scan"`
+	Summary          Summary           `json:"summary"`
+	DomainAssessment *DomainAssessment `json:"domain_assessment,omitempty"`
+	Findings         []Finding         `json:"findings"`
+	Diagnostics      []Diagnostic      `json:"diagnostics"`
 }
