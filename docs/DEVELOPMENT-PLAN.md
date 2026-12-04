@@ -85,12 +85,32 @@ AI coding agents must:
 - Never introduce network scanning, credential validation, stealth, or exploit functionality.
 - Summarize changed files, tests run, and known limitations.
 
-## 5. First milestone checklist
+## 5. Local build & verification
 
-- [ ] Go module initialized.
-- [ ] `dvs --help` works.
-- [ ] `dvs version` works.
-- [ ] Core domain models are tested.
-- [ ] Local target validation is implemented.
-- [ ] Initial Secret Scanner design is reviewed.
-- [ ] TUI shell is prototyped after CLI foundation.
+Requirements: **Go 1.24+** (`CGO_ENABLED=0` supported for all Phase 0 / `v0.x` packages).
+
+```bash
+# Format, vet, and run unit tests
+gofmt -w .
+go vet ./...
+go test -count=1 ./...
+
+# Build local binary
+go build -o dvs ./cmd/dvs      # Linux/macOS
+go build -o dvs.exe ./cmd/dvs  # Windows
+
+# Verify CLI foundation
+./dvs --help
+./dvs version
+./dvs settings
+```
+
+## 6. First milestone checklist
+
+- [x] Go module initialized (`go.mod` targeting Go 1.24+).
+- [x] `dvs --help` works.
+- [x] `dvs version` works (and `dvs settings` displays resolved non-secret configuration).
+- [ ] Core domain models (`Scan`, `Finding`, `Diagnostic`, `Report`) are tested (`v0.1` / `v0.2`).
+- [ ] Local target validation is implemented (`v0.1` / `v0.2`).
+- [x] Initial Secret Scanner design is reviewed (`docs/SECURITY-RULES.md` + `docs/THREAT-MODEL.md`).
+- [ ] TUI shell is prototyped after CLI foundation (`v0.1`).

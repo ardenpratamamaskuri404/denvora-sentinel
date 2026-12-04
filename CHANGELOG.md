@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Go module (`go.mod`, Go 1.24+) and Phase 0 CLI foundation (`cmd/dvs/main.go`, `internal/version`, `internal/config`, `internal/cli` with `dvs version`, `dvs settings`, `dvs --help`, `.dvs.yaml` / `DVS_*` precedence loader, and documented exit codes).
+- Cross-platform GitHub Actions CI (`.github/workflows/ci.yml`), CodeQL Go security scanning (`.github/workflows/codeql.yml`), `.golangci.yml` (`gosec`, `misspell`, `revive`), and `gomod` Dependabot coverage.
 - Official **Denvora Sentinel** brand banner and square icon assets (`assets/denvora-sentinel-banner.*`, `assets/denvora-sentinel-icon.*`) aligned with the Denvora `D` mark.
 - Community governance files: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (Contributor Covenant v2.1) and Apache-2.0 [NOTICE](NOTICE).
 - Comprehensive documentation suite: [docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md), [docs/CONFIG-SCHEMA.md](docs/CONFIG-SCHEMA.md), [docs/USAGE-AND-WORKFLOW.md](docs/USAGE-AND-WORKFLOW.md), [docs/RELEASE-PROCESS.md](docs/RELEASE-PROCESS.md), and [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).

@@ -1,5 +1,13 @@
 version: 2
 updates:
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "security"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -7,4 +15,3 @@ updates:
     labels:
       - "dependencies"
       - "security"
-    # Note: Add the `gomod` ecosystem entry once `go.mod` is initialized in Phase 0.
