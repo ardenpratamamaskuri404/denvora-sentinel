@@ -5,11 +5,15 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/app"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/report"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/rules"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/engine"
 	"github.com/spf13/cobra"
 )
 
@@ -19,7 +23,7 @@ func newRulesCmd(state *appState) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "rules",
-		Short: "List available security modules, rule-set status, and target milestones",
+		Short: "List enabled detection rules, modules, and rule-set version",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			format = strings.ToLower(strings.TrimSpace(format))
@@ -27,77 +31,111 @@ func newRulesCmd(state *appState) *cobra.Command {
 				return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected text or json", format))
 			}
 
-			mods := state.serviceFor(".").Modules()
-			if moduleFilter != "" {
-				var filtered []app.ModuleDescriptor
-				for _, m := range mods {
-					if strings.EqualFold(m.ID, moduleFilter) {
-						filtered = append(filtered, m)
-					}
-				}
-				mods = filtered
+			svc, err := state.serviceFor(".")
+			if err != nil {
+				return err
 			}
 
+			type ruleProvider interface {
+				Rules() ([]rules.Rule, string)
+			}
+			if rp, ok := svc.(ruleProvider); ok {
+				list, ruleVer := rp.Rules()
+				var filtered []rules.Rule
+				for _, r := range list {
+					if moduleFilter == "" || strings.EqualFold(r.Module, moduleFilter) {
+						filtered = append(filtered, r)
+					}
+				}
+				if format == "json" {
+					payload := struct {
+						RuleSetVersion string       `json:"rule_set_version"`
+						Rules          []rules.Rule `json:"rules"`
+					}{
+						RuleSetVersion: ruleVer,
+						Rules:          filtered,
+					}
+					enc := json.NewEncoder(cmd.OutOrStdout())
+					enc.SetIndent("", "  ")
+					return enc.Encode(payload)
+				}
+
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Rule-set version: %s\n", ruleVer)
+				_, _ = fmt.Fprintln(cmd.OutOrStdout(), "RULE ID          MODULE   SEVERITY  CONFIDENCE  TITLE")
+				for _, r := range filtered {
+					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%-16s %-8s %-9s %-11s %s\n",
+						r.ID, r.Module, r.Severity, r.Confidence, r.Title)
+				}
+				return nil
+			}
+
+			mods := svc.Modules()
 			if format == "json" {
 				enc := json.NewEncoder(cmd.OutOrStdout())
 				enc.SetIndent("", "  ")
 				return enc.Encode(mods)
 			}
-
-			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "MODULE         VERSION      STATUS     DESCRIPTION")
 			for _, m := range mods {
-				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%-14s %-12s %-10s %s\n", m.ID, m.TargetVersion, m.Status, m.Description)
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%-14s %-12s %-11s %s\n", m.ID, m.TargetVersion, m.Status, m.Description)
 			}
 			return nil
 		},
 	}
 
-	cmd.Flags().StringVar(&moduleFilter, "module", "", "filter by module id (secrets, audit-config, deps, code, reports)")
+	cmd.Flags().StringVar(&moduleFilter, "module", "", "filter by module id (secrets, audit-config, deps, code)")
 	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json)")
 	return cmd
 }
 
 func newScanCmd(state *appState) *cobra.Command {
 	return newScannerSubcommand(state, scannerCmdSpec{
-		use:      "scan <path>",
-		short:    "Run enabled local scanners against a project directory",
-		modules:  []string{"secrets", "audit-config", "deps", "code"},
-		allowCtx: false,
+		use:         "scan <path>",
+		short:       "Run enabled local scanners against a project directory",
+		modules:     []string{"secrets"},
+		allowCtx:    false,
+		implemented: true,
 	})
 }
 
 func newSecretsCmd(state *appState) *cobra.Command {
 	return newScannerSubcommand(state, scannerCmdSpec{
-		use:      "secrets <path>",
-		short:    "Run only the Secret Scanner (v0.2)",
-		modules:  []string{"secrets"},
-		allowCtx: true,
+		use:         "secrets <path>",
+		short:       "Run only the Secret Scanner",
+		modules:     []string{"secrets"},
+		allowCtx:    true,
+		implemented: true,
 	})
 }
 
 func newAuditConfigCmd(state *appState) *cobra.Command {
 	return newScannerSubcommand(state, scannerCmdSpec{
-		use:      "audit-config <path>",
-		short:    "Inspect local configuration files for risky settings (v0.3)",
-		modules:  []string{"audit-config"},
-		allowCtx: false,
+		use:         "audit-config <path>",
+		short:       "Inspect local configuration files for risky settings (v0.3)",
+		modules:     []string{"audit-config"},
+		allowCtx:    false,
+		implemented: false,
+		milestone:   "v0.3",
 	})
 }
 
 func newDepsCmd(state *appState) *cobra.Command {
 	return newScannerSubcommand(state, scannerCmdSpec{
-		use:      "deps <path>",
-		short:    "Inspect manifests and lockfiles for dependency advisories (v0.4)",
-		modules:  []string{"deps"},
-		allowCtx: false,
+		use:         "deps <path>",
+		short:       "Inspect manifests and lockfiles for dependency advisories (v0.4)",
+		modules:     []string{"deps"},
+		allowCtx:    false,
+		implemented: false,
+		milestone:   "v0.4",
 	})
 }
 
 type scannerCmdSpec struct {
-	use      string
-	short    string
-	modules  []string
-	allowCtx bool
+	use         string
+	short       string
+	modules     []string
+	allowCtx    bool
+	implemented bool
+	milestone   string
 }
 
 func newScannerSubcommand(state *appState, spec scannerCmdSpec) *cobra.Command {
@@ -116,32 +154,68 @@ func newScannerSubcommand(state *appState, spec scannerCmdSpec) *cobra.Command {
 		Short: spec.short,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if !cmd.Flags().Changed("format") {
+				format = state.loaded.Config.Output.Format
+			}
 			format = strings.ToLower(strings.TrimSpace(format))
-			if format != "text" && format != "json" && format != "sarif" {
-				return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected text, json, or sarif", format))
+			switch format {
+			case "text", "json":
+			case "sarif":
+				return newInvalidArgsError(fmt.Errorf("--format sarif is scheduled for v0.7"))
+			default:
+				return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected text or json", format))
+			}
+
+			if !cmd.Flags().Changed("fail-on") {
+				failOn = state.loaded.Config.Output.FailOn
 			}
 			failOn = strings.ToLower(strings.TrimSpace(failOn))
 			if failOn != "" && !findings.Severity(failOn).Valid() {
 				return newInvalidArgsError(fmt.Errorf("invalid --fail-on %q: expected critical, high, medium, low, or info", failOn))
 			}
 
-			svc := state.serviceFor(args[0])
-			_, err := svc.StartScan(cmd.Context(), app.ScanRequest{
-				Target:    args[0],
-				Modules:   spec.modules,
-				Exclude:   excludes,
-				Offline:   offline,
-				NoHistory: noHistory,
-				FailOn:    findings.Severity(failOn),
+			if !spec.implemented {
+				return &ExitError{
+					Code: ExitScanIncomplete,
+					Err:  fmt.Errorf("%s is scheduled for %s: %w", spec.modules[0], spec.milestone, app.ErrNotImplemented),
+				}
+			}
+
+			svc, err := state.serviceFor(args[0])
+			if err != nil {
+				return err
+			}
+			rep, err := svc.StartScan(cmd.Context(), app.ScanRequest{
+				Target:      args[0],
+				Modules:     spec.modules,
+				Exclude:     excludes,
+				Offline:     offline,
+				NoHistory:   noHistory,
+				ShowContext: showContext,
+				FailOn:      findings.Severity(failOn),
 			})
 			if err != nil {
+				if errors.Is(err, engine.ErrTargetUnavailable) {
+					return &ExitError{Code: ExitUnavailable, Err: err}
+				}
 				return &ExitError{Code: ExitScanIncomplete, Err: err}
+			}
+
+			if err := emitScanOutput(cmd, rep, format, outputPath, state.verbose, state.quiet); err != nil {
+				return err
+			}
+
+			if failOn != "" && meetsThreshold(rep.Findings, findings.Severity(failOn)) {
+				return &ExitError{
+					Code: ExitThreshold,
+					Err:  fmt.Errorf("scan detected findings at or above %s threshold", failOn),
+				}
 			}
 			return nil
 		},
 	}
 
-	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json|sarif)")
+	cmd.Flags().StringVar(&format, "format", "text", "output format (text|json)")
 	cmd.Flags().StringVar(&outputPath, "output", "", "write output report to path")
 	cmd.Flags().StringArrayVar(&excludes, "exclude", nil, "exclude glob pattern (repeatable)")
 	cmd.Flags().StringVar(&failOn, "fail-on", "", "exit with code 3 when findings meet or exceed severity")
@@ -153,17 +227,64 @@ func newScannerSubcommand(state *appState, spec scannerCmdSpec) *cobra.Command {
 	return cmd
 }
 
+func emitScanOutput(cmd *cobra.Command, rep findings.Report, format, outputPath string, verbose, quiet bool) error {
+	if format == "json" {
+		raw, err := report.MarshalJSON(rep)
+		if err != nil {
+			return err
+		}
+		if outputPath != "" {
+			if err := report.WriteFile(outputPath, raw); err != nil {
+				return err
+			}
+			if !quiet {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Wrote JSON report to %s (%d findings)\n", outputPath, rep.Summary.TotalFindings)
+			}
+			return nil
+		}
+		_, err = cmd.OutOrStdout().Write(raw)
+		return err
+	}
+
+	if outputPath != "" {
+		raw, err := report.MarshalJSON(rep)
+		if err != nil {
+			return err
+		}
+		if err := report.WriteFile(outputPath, raw); err != nil {
+			return err
+		}
+	}
+	return report.WriteText(cmd.OutOrStdout(), rep, report.TextOptions{
+		Verbose: verbose,
+		Quiet:   quiet,
+	})
+}
+
+func meetsThreshold(list []findings.Finding, threshold findings.Severity) bool {
+	minRank := threshold.Rank()
+	if minRank <= 0 {
+		return false
+	}
+	for _, f := range list {
+		if f.Severity.Rank() >= minRank {
+			return true
+		}
+	}
+	return false
+}
+
 func newFindingsCmd(_ *appState) *cobra.Command {
 	var scanID, severity, format string
 	cmd := &cobra.Command{
 		Use:   "findings",
-		Short: "Browse findings from the most recent scan or a selected scan ID (v0.2/v0.6)",
+		Short: "Browse persisted findings from a prior scan (v0.6)",
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			if severity != "" && !findings.Severity(strings.ToLower(severity)).Valid() {
 				return newInvalidArgsError(fmt.Errorf("invalid --severity %q", severity))
 			}
-			return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("findings storage is scheduled for v0.2/v0.6: %w", app.ErrNotImplemented)}
+			return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("persisted findings lookup is scheduled for v0.6: %w", app.ErrNotImplemented)}
 		},
 	}
 	cmd.Flags().StringVar(&scanID, "scan-id", "", "target scan identifier")
@@ -207,14 +328,14 @@ func newReportCmd(_ *appState) *cobra.Command {
 	var format, outputPath, scanID string
 	cmd := &cobra.Command{
 		Use:   "report",
-		Short: "Export a report from a selected or most recent scan (v0.2/v0.6/v0.7)",
+		Short: "Export a report from a saved scan ID (v0.6/v0.7; use scan --format json now)",
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			format = strings.ToLower(strings.TrimSpace(format))
 			if format != "json" && format != "html" && format != "sarif" {
 				return newInvalidArgsError(fmt.Errorf("invalid --format %q: expected json, html, or sarif", format))
 			}
-			return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("report export is scheduled for v0.2/v0.6/v0.7: %w", app.ErrNotImplemented)}
+			return &ExitError{Code: ExitUnavailable, Err: fmt.Errorf("stored-scan report export is scheduled for v0.6/v0.7 (use 'dvs scan <path> --format json' in v0.2): %w", app.ErrNotImplemented)}
 		},
 	}
 	cmd.Flags().StringVar(&format, "format", "json", "report format (json|html|sarif)")

@@ -142,10 +142,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case scanAttemptMsg:
 		if msg.err != nil {
 			m.statusMsg = styles.SanitizeText(msg.err.Error())
-		} else {
-			m.statusMsg = "Scan completed."
+			return m, nil
 		}
-		return m, nil
+		m.statusMsg = "Scan completed."
+		return m, m.loadSnapshotCmd()
 
 	case tea.KeyMsg:
 		if m.searching {

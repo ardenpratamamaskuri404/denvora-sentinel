@@ -39,11 +39,11 @@ type appState struct {
 	loaded      config.Result
 }
 
-func (s *appState) serviceFor(target string) app.Service {
+func (s *appState) serviceFor(target string) (app.Service, error) {
 	if s.opts.ServiceFactory != nil {
-		return s.opts.ServiceFactory(target, s.loaded)
+		return s.opts.ServiceFactory(target, s.loaded), nil
 	}
-	return app.NewPreviewService(target, s.loaded)
+	return app.NewLocalService(target, s.loaded)
 }
 
 // Execute runs the root dvs command against standard OS streams and returns any error.
@@ -117,7 +117,10 @@ func NewRootCmd(opts RootOptions) *cobra.Command {
 				return err
 			}
 			if opts.IsTTY() {
-				svc := state.serviceFor(".")
+				svc, err := state.serviceFor(".")
+				if err != nil {
+					return err
+				}
 				if opts.RunTUI != nil {
 					return opts.RunTUI(cmd, svc, state.loaded)
 				}

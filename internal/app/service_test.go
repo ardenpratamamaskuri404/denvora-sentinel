@@ -6,11 +6,47 @@ package app
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/config"
 )
+
+func TestLocalServiceScansRealFixturesAndUpdatesSnapshot(t *testing.T) {
+	sampleDir := filepath.Join("..", "..", "testdata", "sample-secrets")
+	svc, err := NewLocalService(sampleDir, config.Result{Config: config.Default()})
+	if err != nil {
+		t.Fatalf("NewLocalService failed: %v", err)
+	}
+
+	snapBefore, err := svc.Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapBefore.UsingSampleData {
+		t.Fatal("LocalService must not report UsingSampleData=true")
+	}
+
+	rep, err := svc.StartScan(context.Background(), ScanRequest{
+		Target:      sampleDir,
+		ShowContext: true,
+	})
+	if err != nil {
+		t.Fatalf("StartScan failed: %v", err)
+	}
+	if rep.Summary.TotalFindings != 2 {
+		t.Fatalf("expected 2 findings in sample-secrets, got %d", rep.Summary.TotalFindings)
+	}
+
+	snapAfter, err := svc.Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapAfter.RecentScans) != 1 || len(snapAfter.Findings) != 2 {
+		t.Fatalf("expected Snapshot updated after StartScan, got %+v", snapAfter)
+	}
+}
 
 func TestPreviewServiceMarksSampleDataAndDoesNotFabricateScans(t *testing.T) {
 	svc := NewPreviewService(".", config.Result{Config: config.Default()})
