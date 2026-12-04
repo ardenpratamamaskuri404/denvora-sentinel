@@ -135,12 +135,24 @@ When implemented:
 
 ## 8. Configuration Auditor policy
 
-When implemented:
-- Inspect supported local configuration formats.
-- Report only documented checks.
-- Explain context-dependent settings.
-- Avoid printing environment variable values.
+Implemented in `v0.3` (`rules/config.yaml`, `internal/scanner/configaudit`):
+- Inspect supported local configuration formats (`Dockerfile`, `compose.yaml`, `docker-compose.yml`, `.env*`, `.yaml`, `.yml`, `.json`, `.toml`, `.conf`, `.ini`).
+- Report only documented checks with explicit remediation and context-dependent explanations.
+- Never print unrelated environment variable values.
 - Do not change configuration automatically.
+
+### 8.1 Published configuration audit rules (`v0.3`)
+
+| Rule ID | Title | Severity | Confidence | Scope & Documented Limitations |
+|---|---|---:|---:|---|
+| `CFG-DOCKER-001` | Container Configured to Run as Root | High | High | Flags `USER root` only when not followed by a non-root `USER` in the same Dockerfile |
+| `CFG-DOCKER-002` | Unpinned Latest Base Image Tag | Medium | Medium | Flags `:latest` in `FROM`; untagged images (implicit latest) are not flagged to reduce noise |
+| `CFG-COMPOSE-001` | Privileged Container Enabled | Critical | High | Flags `privileged: true` in Compose files |
+| `CFG-COMPOSE-002` | Docker Daemon Socket Mounted | High | High | Flags `/var/run/docker.sock` mounts in Compose files |
+| `CFG-COMPOSE-003` | Host Network Mode Enabled | Medium | Medium | Flags `network_mode: host` in Compose files |
+| `CFG-APP-001` | TLS Certificate Verification Disabled | High | High | Flags `insecure_skip_verify`, `tls_verify: false`, `NODE_TLS_REJECT_UNAUTHORIZED=0` |
+| `CFG-APP-002` | Permissive Wildcard CORS Origin | Medium | Medium | Flags explicit wildcard CORS keys; context depends on endpoint auth and credentials |
+| `CFG-APP-003` | Debug Mode Enabled in Production Config | Medium | Low | Scoped to paths containing `prod`; requires review of deployment overrides |
 
 ## 9. Code Security Analyzer policy
 
