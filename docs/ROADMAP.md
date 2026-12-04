@@ -1,16 +1,18 @@
 # Product Roadmap
 
 **Product:** Denvora Sentinel  
-**Approach:** Deliver a small, reliable tool first; expand only when each stage is tested.
+**Approach:** Deliver a small, reliable tool first; expand only when each stage is tested.  
+**Release & Branching Rules:** See [Release Process](RELEASE-PROCESS.md) and [Threat Model](THREAT-MODEL.md).
 
 > Version numbers below are planning milestones, not a promise that features already exist.
 
 ## Phase 0 — Product foundation
 
-**Target:** repository, governance, and technical baseline
+**Target:** repository, governance, specification freeze, and technical baseline
 
-- [x] Confirm product name (`Denvora Sentinel`), command name (`dvs`), and license (`Apache-2.0`).
-- [x] Establish consistent brand assets (`assets/denvora-sentinel-*`) and Git PR/commit rules.
+- [x] Confirm product name (`Denvora Sentinel`), command name (`dvs`), and license (`Apache-2.0` + `NOTICE`).
+- [x] Establish consistent brand assets (`assets/denvora-sentinel-*`), `CODE_OF_CONDUCT.md`, and Git PR/commit rules.
+- [x] Freeze baseline specs (`PRD`, `CLI-SPECIFICATION`, `CONFIG-SCHEMA`, `SYSTEM-ARCHITECTURE`, `SECURITY-RULES`, `TUI-DESIGN`, `USAGE-AND-WORKFLOW`, `RELEASE-PROCESS`, `THREAT-MODEL`).
 - [ ] Create Go module (`go.mod`) and project skeleton (`cmd/dvs/main.go`).
 - [ ] Add linting, formatting, and cross-platform CI test workflow.
 - [ ] Add configuration loading (`.dvs.yaml` / env) and validation.

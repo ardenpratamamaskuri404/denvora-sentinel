@@ -8,8 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Official **Denvora Sentinel** brand banner and square icon assets (`assets/denvora-sentinel-banner.*`, `assets/denvora-sentinel-icon.*`) aligned with the Denvora `D` mark.
-- Comprehensive repository audit report ([docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md)) and phased release roadmap (`Phase 0` → `v1.0`).
-- `.dvs.yaml` & `.dvsignore` specification ([docs/CONFIG-SCHEMA.md](docs/CONFIG-SCHEMA.md)).
+- Community governance files: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (Contributor Covenant v2.1) and Apache-2.0 [NOTICE](NOTICE).
+- Comprehensive documentation suite: [docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md), [docs/CONFIG-SCHEMA.md](docs/CONFIG-SCHEMA.md), [docs/USAGE-AND-WORKFLOW.md](docs/USAGE-AND-WORKFLOW.md), [docs/RELEASE-PROCESS.md](docs/RELEASE-PROCESS.md), and [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
+- Phased release roadmap (`Phase 0` → `v1.0`) tracked with GitHub Milestones, Issues, and Project board.
 - GitHub governance templates (`.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`, `.github/dependabot.yml`), `.gitignore`, and `.gitattributes`.
 
 ### Changed

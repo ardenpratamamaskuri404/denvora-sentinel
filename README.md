@@ -31,6 +31,19 @@
 
 ---
 
+## Purpose & How It Works
+
+Denvora Sentinel gives developers, cybersecurity learners, and small engineering teams a single terminal tool to catch exposed secrets, risky configs, and vulnerable dependencies **before code leaves a workstation or merges in CI**.
+
+1. **Validate & Configure:** Resolves CLI flags, `DVS_*` environment variables, and `.dvs.yaml` / `.dvsignore`, then canonicalizes the local target directory.
+2. **Walk Safely:** Traverses eligible files while skipping binary files, oversized blobs (`> 2 MiB`), vendor directories, and symlinks by default.
+3. **Inspect & Redact:** Evaluates linear-time `RE2` rules and scoped auditors, immediately masking secret values (`[REDACTED]` / `4****4`) before creating `Finding` records.
+4. **Present & Export:** Renders results cleanly in the terminal, optional Bubble Tea TUI, optional pure-Go SQLite history, or versioned `JSON`, `HTML`, and `SARIF 2.1.0` reports.
+
+Read the full walkthrough in [docs/USAGE-AND-WORKFLOW.md](docs/USAGE-AND-WORKFLOW.md) and security mitigations in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
+
+---
+
 ## Planned Security Modules
 
 | Module | Purpose | Target Release | Priority |
@@ -63,6 +76,9 @@ dvs scan .
 
 # Run only the Secret Scanner with JSON export
 dvs secrets . --format json --output ./sentinel-report.json
+
+# Audit risky application configuration files
+dvs audit-config ./deploy
 
 # Inspect dependencies (offline or explicit advisory lookup)
 dvs deps . --offline
@@ -113,6 +129,9 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AUDIT-REPORT.md](docs/AUDIT-REP
 
 | Document | Description |
 |---|---|
+| [Usage & System Workflow](docs/USAGE-AND-WORKFLOW.md) | Purpose, intended use cases, CLI/TUI workflows, and end-to-end pipeline |
+| [Release Process](docs/RELEASE-PROCESS.md) | Branching strategy (`main`, `feat/*`, `release/*`), SemVer, and Apache-2.0 compliance |
+| [Threat Model](docs/THREAT-MODEL.md) | Trust boundaries, threat vectors, and mandatory security controls |
 | [Audit Report](docs/AUDIT-REPORT.md) | Comprehensive repository, architecture, CLI, and security audit findings |
 | [Product Requirements](docs/PRD.md) | Product goals, non-goals, functional/non-functional requirements, and MVP gates |
 | [System Architecture](docs/SYSTEM-ARCHITECTURE.md) | Modular monolith boundaries, domain models, scanner contract, and data flow |
@@ -122,13 +141,14 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AUDIT-REPORT.md](docs/AUDIT-REP
 | [Security Rules](docs/SECURITY-RULES.md) | Detection policy, redaction spec, MVP rule catalog, and safe-use boundaries |
 | [Roadmap](docs/ROADMAP.md) | Phased milestone definitions from Phase 0 to v1.0 |
 | [Development Plan](docs/DEVELOPMENT-PLAN.md) | Engineering sequence, definition of done, and workflow standards |
+| [Code of Conduct](CODE_OF_CONDUCT.md) | Community standards and enforcement expectations |
 | [Changelog](CHANGELOG.md) | Release and milestone change log |
 
 ---
 
 ## Contributing & Repository Rules
 
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md) before opening a pull request.
 
 - **English Default:** All code, documentation, comments, commit messages, and PRs must be in English.
 - **Pull Requests Required for `main`:** Direct pushes or development on `main` are prohibited; all changes merge via reviewed Pull Requests.
@@ -147,4 +167,4 @@ To report a security vulnerability in Sentinel itself, please follow [SECURITY.m
 
 ## License
 
-Denvora Sentinel is licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE) for the full license text.
+Denvora Sentinel is licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for full license and attribution details.
