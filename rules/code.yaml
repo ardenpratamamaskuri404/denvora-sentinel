@@ -1,0 +1,169 @@
+version: "2026.12.0"
+rules:
+  - id: CODE-GO-001
+    title: "[Heuristic] Go Command Execution via Shell Wrapper or Non-Literal Call"
+    module: code
+    severity: medium
+    confidence: medium
+    description: Heuristic pattern match detecting exec.Command or exec.CommandContext calls invoking a shell (sh/bash/cmd) or dynamic string concatenation; does not confirm user-controlled taint flow on its own.
+    remediation: Avoid invoking shells via exec.Command; pass fixed binary paths and separated argument slices instead of concatenated strings.
+    pattern: 'exec\.Command(?:Context)?\s*\([^)]*(?:\b(?:sh|bash|cmd|powershell)\b[^)]*-c|\+)'
+    redaction_mode: full
+    file_types: ["*.go"]
+    references:
+      - https://cwe.mitre.org/data/definitions/78.html
+    enabled_by_default: true
+
+  - id: CODE-GO-002
+    title: TLS Certificate Verification Disabled in Go Source
+    module: code
+    severity: high
+    confidence: high
+    description: Detects InsecureSkipVerify set to true in tls.Config literals, disabling server certificate and hostname checks.
+    remediation: Remove InsecureSkipVerify or configure an explicit trusted RootCAs cert pool.
+    pattern: 'InsecureSkipVerify\s*:\s*true\b'
+    redaction_mode: full
+    file_types: ["*.go"]
+    references:
+      - https://cwe.mitre.org/data/definitions/295.html
+    enabled_by_default: true
+
+  - id: CODE-GO-003
+    title: "[Heuristic] Potential Go SQL Query String Formatting"
+    module: code
+    severity: medium
+    confidence: medium
+    description: Heuristic pattern match detecting SQL Query/Exec calls built with string concatenation or fmt.Sprintf; does not confirm untrusted input reaches the query without data-flow review.
+    remediation: Use parameterized SQL placeholders ($1, ?) instead of string concatenation or fmt.Sprintf.
+    pattern: '\.(?:Query|Exec|QueryRow)(?:Context)?\s*\(\s*(?:fmt\.Sprintf\s*\(|[^,\n)]*\+)'
+    redaction_mode: full
+    file_types: ["*.go"]
+    references:
+      - https://cwe.mitre.org/data/definitions/89.html
+    enabled_by_default: true
+
+  - id: CODE-GO-004
+    title: Weak Cryptographic Hash or Cipher in Go (MD5/SHA1/DES/RC4)
+    module: code
+    severity: low
+    confidence: medium
+    description: Detects legacy cryptographic primitives (MD5, SHA-1, DES, RC4) which are unsuitable for password hashing, signatures, or confidentiality.
+    remediation: Prefer SHA-256/SHA-3, AES-GCM/ChaCha20-Poly1305, or Argon2id/bcrypt for secrets and signatures.
+    pattern: '\b(?:md5\.New|md5\.Sum|sha1\.New|sha1\.Sum|des\.NewCipher|rc4\.NewCipher)\b'
+    redaction_mode: full
+    file_types: ["*.go"]
+    references:
+      - https://cwe.mitre.org/data/definitions/327.html
+    enabled_by_default: true
+
+  - id: CODE-JS-001
+    title: "[Heuristic] Dynamic JavaScript Code Evaluation (eval / new Function)"
+    module: code
+    severity: high
+    confidence: medium
+    description: Heuristic pattern match detecting eval(...) or new Function(...) usage, which can execute arbitrary code if fed untrusted data; verify input origin before treating as exploitable.
+    remediation: Replace eval and new Function with structured JSON parsing or safe dispatch tables.
+    pattern: '(?:^|[^.\w])(?:eval\s*\(|new\s+Function\s*\()'
+    redaction_mode: full
+    file_types: ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs"]
+    references:
+      - https://cwe.mitre.org/data/definitions/95.html
+    enabled_by_default: true
+
+  - id: CODE-JS-002
+    title: "[Heuristic] Node.js Shell Command Execution Pattern"
+    module: code
+    severity: medium
+    confidence: medium
+    description: Heuristic pattern match detecting child_process exec/execSync shell execution helpers; inspect whether arguments originate from untrusted input.
+    remediation: Prefer execFile/spawn with shell disabled and an explicit argument array.
+    pattern: '\bchild_process\b|\b(?:exec|execSync)\s*\(\s*[`''"]?(?:sh|bash|\$\{)'
+    redaction_mode: full
+    file_types: ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs"]
+    references:
+      - https://cwe.mitre.org/data/definitions/78.html
+    enabled_by_default: true
+
+  - id: CODE-JS-003
+    title: "[Heuristic] DOM HTML Injection Sink (innerHTML / dangerouslySetInnerHTML)"
+    module: code
+    severity: medium
+    confidence: medium
+    description: Heuristic pattern match detecting raw HTML assignment sinks; verify sanitization (e.g. DOMPurify) and input trust boundary before concluding XSS.
+    remediation: Use textContent or framework auto-escaping bindings, or sanitize HTML strictly before rendering.
+    pattern: '(?:\.innerHTML\s*=|dangerouslySetInnerHTML\s*[:=])'
+    redaction_mode: full
+    file_types: ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs"]
+    references:
+      - https://cwe.mitre.org/data/definitions/79.html
+    enabled_by_default: true
+
+  - id: CODE-JS-004
+    title: "[Heuristic] Prototype Mutation or Legacy Hash Algorithm in JS/TS"
+    module: code
+    severity: low
+    confidence: medium
+    description: Heuristic pattern match flagging __proto__ property references or legacy MD5/SHA1 digests in Node crypto.
+    remediation: Use Object.create(null) or Map for dynamic keys, and SHA-256+ for cryptographic hashing.
+    pattern: '(?:\.__proto__\b|\["__proto__"\]|crypto\.createHash\s*\(\s*[''"](?:md5|sha1)[''"])'
+    redaction_mode: full
+    file_types: ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs"]
+    references:
+      - https://cwe.mitre.org/data/definitions/1321.html
+    enabled_by_default: true
+
+  - id: CODE-PY-001
+    title: Unsafe Python Object Deserialization (pickle / marshal / yaml.load)
+    module: code
+    severity: high
+    confidence: high
+    description: Detects pickle/marshal deserialization calls or bare yaml.load() calls lacking SafeLoader; dangerous when parsing untrusted input.
+    remediation: Use json or yaml.safe_load() for untrusted data instead of pickle, marshal, or default yaml.load().
+    pattern: '\b(?:pickle\.loads?|cPickle\.loads?|marshal\.loads?)\s*\(|\byaml\.load\s*\('
+    redaction_mode: full
+    file_types: ["*.py"]
+    references:
+      - https://cwe.mitre.org/data/definitions/502.html
+    enabled_by_default: true
+
+  - id: CODE-PY-002
+    title: Python Subprocess Invoked with shell=True
+    module: code
+    severity: high
+    confidence: high
+    description: Detects Python subprocess calls passing shell=True, allowing shell metacharacter injection if any argument is dynamically constructed.
+    remediation: Pass command arguments as a list with shell=False (the default).
+    pattern: '\bsubprocess\.[A-Za-z_]+\s*\([^)]*shell\s*=\s*True'
+    redaction_mode: full
+    file_types: ["*.py"]
+    references:
+      - https://cwe.mitre.org/data/definitions/78.html
+    enabled_by_default: true
+
+  - id: CODE-PY-003
+    title: "[Heuristic] Dynamic Python Code Evaluation (eval / exec)"
+    module: code
+    severity: high
+    confidence: medium
+    description: Heuristic pattern match detecting Python eval(...) or exec(...) calls; verify input source to determine whether arbitrary code execution is reachable.
+    remediation: Use ast.literal_eval() for literals or structured data parsers rather than eval/exec.
+    pattern: '(?:^|[^.\w])(?:eval|exec)\s*\('
+    redaction_mode: full
+    file_types: ["*.py"]
+    references:
+      - https://cwe.mitre.org/data/definitions/95.html
+    enabled_by_default: true
+
+  - id: CODE-PY-004
+    title: "[Heuristic] Disabled TLS Verification in Python HTTP Client"
+    module: code
+    severity: medium
+    confidence: medium
+    description: Heuristic pattern match detecting verify=False passed to Python HTTP requests calls, bypassing certificate validation.
+    remediation: Remove verify=False and supply a trusted CA bundle path if needed.
+    pattern: '\brequests\.[a-z]+\s*\([^)]*verify\s*=\s*False'
+    redaction_mode: full
+    file_types: ["*.py"]
+    references:
+      - https://cwe.mitre.org/data/definitions/295.html
+    enabled_by_default: true

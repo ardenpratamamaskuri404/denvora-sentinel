@@ -15,10 +15,12 @@ import (
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/config"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/rules"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/codeaudit"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/configaudit"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/deps"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/domain"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/engine"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/githistory"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/secrets"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/version"
 )
@@ -31,6 +33,8 @@ type LocalService struct {
 	scanner       *secrets.Scanner
 	configScanner *configaudit.Scanner
 	depsScanner   *deps.Scanner
+	codeScanner   *codeaudit.Scanner
+	gitScanner    *githistory.Scanner
 
 	mu          sync.Mutex
 	recentScans []findings.Scan
@@ -54,12 +58,22 @@ func NewLocalService(target string, cfg config.Result) (*LocalService, error) {
 	if err != nil {
 		return nil, fmt.Errorf("initialize dependency auditor: %w", err)
 	}
+	cs, err := codeaudit.NewScanner()
+	if err != nil {
+		return nil, fmt.Errorf("initialize code analyzer: %w", err)
+	}
+	gs, err := githistory.NewScanner()
+	if err != nil {
+		return nil, fmt.Errorf("initialize git history scanner: %w", err)
+	}
 	return &LocalService{
 		target:        target,
 		cfg:           cfg,
 		scanner:       sc,
 		configScanner: ca,
 		depsScanner:   da,
+		codeScanner:   cs,
+		gitScanner:    gs,
 	}, nil
 }
 
@@ -102,9 +116,17 @@ func (s *LocalService) Modules() []ModuleDescriptor {
 			ID:              "code",
 			Name:            "Code & Git History",
 			TargetVersion:   "v0.6",
-			Status:          ModulePlanned,
+			Status:          ModuleImplemented,
 			Description:     "Scoped pattern checks with heuristic labels plus Git commit-history secret scanning.",
 			SupportedInputs: []string{"Go", "JavaScript/TypeScript", "Python", "Git history"},
+		},
+		{
+			ID:              "git-history",
+			Name:            "Git History Leak Scanner",
+			TargetVersion:   "v0.6",
+			Status:          ModuleImplemented,
+			Description:     "Scan local Git commit diffs for historical credential leaks with redaction and pre-commit hooks.",
+			SupportedInputs: []string{"Git repositories"},
 		},
 		{
 			ID:              "reports",
@@ -121,9 +143,11 @@ func (s *LocalService) Modules() []ModuleDescriptor {
 func (s *LocalService) Rules() ([]rules.Rule, string) {
 	sec := s.scanner.Rules()
 	cfg := s.configScanner.Rules()
-	all := make([]rules.Rule, 0, len(sec)+len(cfg))
+	code := s.codeScanner.Rules()
+	all := make([]rules.Rule, 0, len(sec)+len(cfg)+len(code))
 	all = append(all, sec...)
 	all = append(all, cfg...)
+	all = append(all, code...)
 	return all, s.scanner.RuleSetVersion()
 }
 
@@ -165,14 +189,16 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 
 	selected := req.Modules
 	if len(selected) == 0 {
-		selected = []string{"secrets", "audit-config", "deps"}
+		selected = []string{"secrets", "audit-config", "deps", "code"}
 	}
 
 	runSecrets := slices.Contains(selected, "secrets")
 	runConfig := slices.Contains(selected, "audit-config")
 	runDeps := slices.Contains(selected, "deps")
+	runCode := slices.Contains(selected, "code")
+	runGitHistory := slices.Contains(selected, "git-history")
 	runDomain := slices.Contains(selected, "domain")
-	if !runSecrets && !runConfig && !runDeps && !runDomain {
+	if !runSecrets && !runConfig && !runDeps && !runCode && !runGitHistory && !runDomain {
 		return findings.Report{}, fmt.Errorf("no implemented modules selected: %w", ErrNotImplemented)
 	}
 
@@ -261,6 +287,50 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 			}
 		}
 		activeModules = append(activeModules, "deps")
+		mergeFindings(res.Findings)
+	}
+
+	if runCode {
+		res, err := s.codeScanner.Scan(ctx, codeaudit.ScanOptions{
+			Target:   target,
+			Config:   s.cfg.Config,
+			Excludes: req.Exclude,
+		})
+		if err != nil {
+			return findings.Report{}, err
+		}
+		if resolvedTarget == "" {
+			resolvedTarget = res.Target
+			filesScanned = res.FilesScanned
+			filesSkipped = res.FilesSkipped
+			allDiags = append(allDiags, res.Diagnostics...)
+		} else {
+			for _, d := range res.Diagnostics {
+				if d.Scanner == "code" && (d.Code == "SUPPRESSED_FINDING" || d.Code == "READ_ERROR") {
+					allDiags = append(allDiags, d)
+				}
+			}
+		}
+		activeModules = append(activeModules, "code")
+		mergeFindings(res.Findings)
+	}
+
+	if runGitHistory {
+		res, err := s.gitScanner.Scan(ctx, githistory.ScanOptions{
+			Target:      target,
+			Config:      s.cfg.Config,
+			MaxCommits:  req.MaxCommits,
+			ShowContext: req.ShowContext,
+		})
+		if err != nil {
+			return findings.Report{}, err
+		}
+		if resolvedTarget == "" {
+			resolvedTarget = res.Target
+			filesScanned = res.CommitsScanned
+		}
+		allDiags = append(allDiags, res.Diagnostics...)
+		activeModules = append(activeModules, "git-history")
 		mergeFindings(res.Findings)
 	}
 

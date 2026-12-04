@@ -96,6 +96,25 @@ func TestLocalServiceRunsDomainModuleOffline(t *testing.T) {
 	}
 }
 
+func TestLocalServiceRunsCodeModule(t *testing.T) {
+	codeDir := filepath.Join("..", "..", "testdata", "sample-code")
+	svc, err := NewLocalService(codeDir, config.Result{Config: config.Default()})
+	if err != nil {
+		t.Fatalf("NewLocalService failed: %v", err)
+	}
+
+	rep, err := svc.StartScan(context.Background(), ScanRequest{
+		Target:  codeDir,
+		Modules: []string{"code"},
+	})
+	if err != nil {
+		t.Fatalf("StartScan code failed: %v", err)
+	}
+	if rep.Summary.TotalFindings < 9 {
+		t.Fatalf("expected at least 9 sample-code findings, got %d", rep.Summary.TotalFindings)
+	}
+}
+
 func TestPreviewServiceMarksSampleDataAndDoesNotFabricateScans(t *testing.T) {
 	svc := NewPreviewService(".", config.Result{Config: config.Default()})
 

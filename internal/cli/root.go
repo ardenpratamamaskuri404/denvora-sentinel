@@ -154,6 +154,8 @@ func NewRootCmd(opts RootOptions) *cobra.Command {
 		newSecretsCmd(state),
 		newAuditConfigCmd(state),
 		newDepsCmd(state),
+		newCodeCmd(state),
+		newGitHistoryCmd(state),
 		newDomainCmd(state),
 		newURLCmd(state),
 		newFindingsCmd(state),

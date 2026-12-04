@@ -21,3 +21,8 @@ var ConfigYAML []byte
 //
 //go:embed advisories.yaml
 var AdvisoriesYAML []byte
+
+// CodeYAML holds the embedded Go, JS/TS, and Python heuristic code rules catalog.
+//
+//go:embed code.yaml
+var CodeYAML []byte

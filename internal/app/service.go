@@ -49,6 +49,7 @@ type ScanRequest struct {
 	DomainKind  string
 	Engines     []string
 	Timeout     time.Duration
+	MaxCommits  int
 }
 
 // DashboardSnapshot holds the state rendered by the TUI and status commands.
