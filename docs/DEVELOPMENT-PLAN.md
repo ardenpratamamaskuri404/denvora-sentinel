@@ -111,6 +111,6 @@ go build -o dvs.exe ./cmd/dvs  # Windows
 - [x] `dvs --help` works.
 - [x] `dvs version` works (and `dvs settings` displays resolved non-secret configuration).
 - [x] Core domain models (`Scan`, `Finding`, `Diagnostic`, `Report`) are tested (`internal/findings`).
-- [ ] Local target validation is implemented (`v0.2`).
+- [x] Local target validation is implemented (`internal/scanner/engine`).
 - [x] Initial Secret Scanner design is reviewed (`docs/SECURITY-RULES.md` + `docs/THREAT-MODEL.md`).
 - [x] TUI shell is prototyped after CLI foundation (`internal/tui`, `internal/app`).

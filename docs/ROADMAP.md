@@ -34,13 +34,13 @@
 
 ## v0.2 — Secret Scanner
 
-- [ ] Implement local directory traversal.
-- [ ] Implement file type and size safeguards.
-- [ ] Implement default exclusions.
-- [ ] Add initial documented secret rules.
-- [ ] Add redaction before output and storage.
-- [ ] Add JSON output.
-- [ ] Add positive, negative, and false-positive fixtures.
+- [x] Implement local directory traversal (`internal/scanner/engine`).
+- [x] Implement file type and size safeguards (8 KiB null-byte binary sniff, 2 MiB default limit, symlink containment).
+- [x] Implement default exclusions (`.dvs.yaml`, `.dvsignore`, built-in vendor defaults).
+- [x] Add initial documented secret rules (`rules/secrets.yaml`, linear-time `RE2`).
+- [x] Add redaction before output and storage (`internal/scanner/secrets/redact.go`).
+- [x] Add JSON output (`internal/report`, schema `1.0.0`, `--fail-on` exit code `3`).
+- [x] Add positive, negative, and false-positive fixtures (`testdata/clean-project`, `testdata/sample-secrets`).
 
 **Exit criteria:** scanner detects its documented fixture patterns and never exposes full matched values.
 
