@@ -263,6 +263,7 @@ func Validate(cfg Config) error {
 }
 
 func mergeOptionalFile(cfg *Config, path string) (bool, error) {
+	// #nosec G304 -- path is resolved from user home config dir or ./.dvs.yaml.
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -277,6 +278,7 @@ func mergeOptionalFile(cfg *Config, path string) (bool, error) {
 }
 
 func mergeRequiredFile(cfg *Config, path string) error {
+	// #nosec G304 -- explicit configuration file path intentionally supplied by the user.
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read explicit config %q: %w", path, err)
