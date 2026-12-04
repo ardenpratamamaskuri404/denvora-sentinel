@@ -1,0 +1,4 @@
+# Synthetic sample Python dependencies for automated tests
+Flask==2.2.5
+urllib3==1.26.4
+unpinned-helper>=1.0.0

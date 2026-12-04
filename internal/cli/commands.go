@@ -91,7 +91,7 @@ func newScanCmd(state *appState) *cobra.Command {
 	return newScannerSubcommand(state, scannerCmdSpec{
 		use:         "scan <path>",
 		short:       "Run enabled local scanners against a project directory",
-		modules:     []string{"secrets", "audit-config"},
+		modules:     []string{"secrets", "audit-config", "deps"},
 		allowCtx:    false,
 		implemented: true,
 	})
@@ -120,11 +120,10 @@ func newAuditConfigCmd(state *appState) *cobra.Command {
 func newDepsCmd(state *appState) *cobra.Command {
 	return newScannerSubcommand(state, scannerCmdSpec{
 		use:         "deps <path>",
-		short:       "Inspect manifests and lockfiles for dependency advisories (v0.4)",
+		short:       "Inspect manifests and lockfiles for dependency advisories",
 		modules:     []string{"deps"},
 		allowCtx:    false,
-		implemented: false,
-		milestone:   "v0.4",
+		implemented: true,
 	})
 }
 

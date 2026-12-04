@@ -16,3 +16,8 @@ var SecretsYAML []byte
 //
 //go:embed config.yaml
 var ConfigYAML []byte
+
+// AdvisoriesYAML holds the embedded offline vulnerability advisory snapshot.
+//
+//go:embed advisories.yaml
+var AdvisoriesYAML []byte

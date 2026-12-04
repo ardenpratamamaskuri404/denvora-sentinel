@@ -16,6 +16,7 @@ import (
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/findings"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/rules"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/configaudit"
+	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/deps"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/engine"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/scanner/secrets"
 	"github.com/ardenpratamamaskuri404/denvora-sentinel/internal/version"
@@ -28,6 +29,7 @@ type LocalService struct {
 	cfg           config.Result
 	scanner       *secrets.Scanner
 	configScanner *configaudit.Scanner
+	depsScanner   *deps.Scanner
 
 	mu          sync.Mutex
 	recentScans []findings.Scan
@@ -47,11 +49,16 @@ func NewLocalService(target string, cfg config.Result) (*LocalService, error) {
 	if err != nil {
 		return nil, fmt.Errorf("initialize configuration auditor: %w", err)
 	}
+	da, err := deps.NewScanner()
+	if err != nil {
+		return nil, fmt.Errorf("initialize dependency auditor: %w", err)
+	}
 	return &LocalService{
 		target:        target,
 		cfg:           cfg,
 		scanner:       sc,
 		configScanner: ca,
+		depsScanner:   da,
 	}, nil
 }
 
@@ -78,22 +85,30 @@ func (s *LocalService) Modules() []ModuleDescriptor {
 			ID:              "deps",
 			Name:            "Dependency Auditor",
 			TargetVersion:   "v0.4",
-			Status:          ModulePlanned,
+			Status:          ModuleImplemented,
 			Description:     "Check manifests and lockfiles against advisories with explicit --offline mode.",
 			SupportedInputs: []string{"go.mod", "package-lock.json", "requirements.txt"},
 		},
 		{
-			ID:              "code",
-			Name:            "Code Security Analyzer",
+			ID:              "domain",
+			Name:            "Domain & URL Safety",
 			TargetVersion:   "v0.5",
 			Status:          ModulePlanned,
-			Description:     "Scoped pattern checks with explicit confidence levels and heuristic labels.",
-			SupportedInputs: []string{"Go", "JavaScript/TypeScript", "Python"},
+			Description:     "Multi-engine safety verdict (Lexical, DNS, RDAP, TLS, HTTP, Tech Fingerprint).",
+			SupportedInputs: []string{"Domain names", "HTTP/HTTPS URLs"},
+		},
+		{
+			ID:              "code",
+			Name:            "Code & Git History",
+			TargetVersion:   "v0.6",
+			Status:          ModulePlanned,
+			Description:     "Scoped pattern checks with heuristic labels plus Git commit-history secret scanning.",
+			SupportedInputs: []string{"Go", "JavaScript/TypeScript", "Python", "Git history"},
 		},
 		{
 			ID:              "reports",
 			Name:            "Reporting & History",
-			TargetVersion:   "v0.6 / v0.7",
+			TargetVersion:   "v0.7",
 			Status:          ModulePlanned,
 			Description:     "Sanitized pure-Go SQLite history and HTML/SARIF report exports (JSON v1 active in v0.2+).",
 			SupportedInputs: []string{"Completed scans"},
@@ -143,15 +158,17 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 
 	selected := req.Modules
 	if len(selected) == 0 {
-		selected = []string{"secrets", "audit-config"}
+		selected = []string{"secrets", "audit-config", "deps"}
 	}
 
 	runSecrets := slices.Contains(selected, "secrets")
 	runConfig := slices.Contains(selected, "audit-config")
-	if !runSecrets && !runConfig {
+	runDeps := slices.Contains(selected, "deps")
+	if !runSecrets && !runConfig && !runDeps {
 		return findings.Report{}, fmt.Errorf("no implemented modules selected: %w", ErrNotImplemented)
 	}
 
+	offline := req.Offline || s.cfg.Config.Scan.Offline
 	started := time.Now().UTC()
 	var (
 		resolvedTarget string
@@ -162,6 +179,15 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 		allDiags       = []findings.Diagnostic{}
 		seenIDs        = make(map[string]struct{})
 	)
+
+	mergeFindings := func(list []findings.Finding) {
+		for _, f := range list {
+			if _, dup := seenIDs[f.ID]; !dup {
+				seenIDs[f.ID] = struct{}{}
+				allFindings = append(allFindings, f)
+			}
+		}
+	}
 
 	if runSecrets {
 		res, err := s.scanner.Scan(ctx, secrets.ScanOptions{
@@ -178,12 +204,7 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 		filesScanned = res.FilesScanned
 		filesSkipped = res.FilesSkipped
 		allDiags = append(allDiags, res.Diagnostics...)
-		for _, f := range res.Findings {
-			if _, dup := seenIDs[f.ID]; !dup {
-				seenIDs[f.ID] = struct{}{}
-				allFindings = append(allFindings, f)
-			}
-		}
+		mergeFindings(res.Findings)
 	}
 
 	if runConfig {
@@ -204,12 +225,34 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 			filesScanned = res.FilesScanned
 		}
 		activeModules = append(activeModules, "audit-config")
-		for _, f := range res.Findings {
-			if _, dup := seenIDs[f.ID]; !dup {
-				seenIDs[f.ID] = struct{}{}
-				allFindings = append(allFindings, f)
+		mergeFindings(res.Findings)
+	}
+
+	if runDeps {
+		res, err := s.depsScanner.Scan(ctx, deps.ScanOptions{
+			Target:   target,
+			Config:   s.cfg.Config,
+			Excludes: req.Exclude,
+			Offline:  offline,
+		})
+		if err != nil {
+			return findings.Report{}, err
+		}
+		if resolvedTarget == "" {
+			resolvedTarget = res.Target
+			filesScanned = res.FilesScanned
+			filesSkipped = res.FilesSkipped
+			allDiags = append(allDiags, res.Diagnostics...)
+		} else {
+			// Preserve advisory freshness, unavailable, and unpinned diagnostics without duplicating walker skips.
+			for _, d := range res.Diagnostics {
+				if d.Scanner == "deps" && (d.Code == "ADVISORY_CHECK_COMPLETE" || d.Code == "ADVISORY_DATA_UNAVAILABLE" || d.Code == "UNPINNED_DEPENDENCY" || d.Code == "INVALID_MANIFEST" || d.Code == "SUPPRESSED_FINDING") {
+					allDiags = append(allDiags, d)
+				}
 			}
 		}
+		activeModules = append(activeModules, "deps")
+		mergeFindings(res.Findings)
 	}
 
 	engine.SortFindings(allFindings)
@@ -228,7 +271,7 @@ func (s *LocalService) StartScan(ctx context.Context, req ScanRequest) (findings
 		Status:         findings.StatusCompleted,
 		RuleSetVersion: s.scanner.RuleSetVersion(),
 		Modules:        activeModules,
-		Offline:        true,
+		Offline:        offline,
 		FindingCount:   len(allFindings),
 	}
 

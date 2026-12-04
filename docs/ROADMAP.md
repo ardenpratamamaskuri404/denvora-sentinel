@@ -55,10 +55,10 @@
 
 ## v0.4 — Dependency Auditor
 
-- [ ] Support selected package manifests and lockfiles.
-- [ ] Define advisory data source and update behavior.
-- [ ] Add explicit online/offline modes.
-- [ ] Report advisory references and data freshness.
+- [x] Support selected package manifests and lockfiles (`go.mod`, `package-lock.json`, `requirements.txt`).
+- [x] Define advisory data source (`OSV.dev` `/v1/querybatch`) and built-in offline snapshot (`rules/advisories.yaml`).
+- [x] Add explicit online/offline modes (`--offline`, `scan.offline`, fallback diagnostics).
+- [x] Report advisory references and data freshness (`ADVISORY_CHECK_COMPLETE` vs `ADVISORY_DATA_UNAVAILABLE`).
 
 **Exit criteria:** results distinguish vulnerable, not known vulnerable, and unavailable advisory data.
 

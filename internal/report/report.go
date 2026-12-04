@@ -126,6 +126,12 @@ func WriteText(w io.Writer, rep findings.Report, opts TextOptions) error {
 		for _, d := range rep.Diagnostics {
 			fmt.Fprintf(&b, "  - [%s] %s (%s): %s\n", strings.ToUpper(string(d.Level)), d.Code, styles.SanitizeText(d.Path), styles.SanitizeText(d.Message))
 		}
+	} else {
+		for _, d := range rep.Diagnostics {
+			if d.Code == "ADVISORY_CHECK_COMPLETE" || d.Code == "ADVISORY_DATA_UNAVAILABLE" {
+				fmt.Fprintf(&b, "\nAdvisory Status [%s]: %s\n", d.Code, styles.SanitizeText(d.Message))
+			}
+		}
 	}
 
 	_, err := io.WriteString(w, b.String())

@@ -125,13 +125,13 @@ The exact default list must be configurable and documented in [Configuration Sch
 
 ## 7. Dependency Auditor policy
 
-When implemented:
-- Parse supported manifests and lockfiles.
-- Match package name and version against a reputable advisory source.
-- Identify advisory source and data freshness.
-- Distinguish no known advisory from no data available.
+Implemented in `v0.4` (`internal/scanner/deps`, `rules/advisories.yaml`):
+- Parse supported manifests and lockfiles (`go.mod`, `package-lock.json`, `requirements.txt`).
+- Match package name and version against **OSV.dev** (`/v1/querybatch` + `/v1/vulns/{id}`) when online, or Sentinel's embedded offline snapshot (`rules/advisories.yaml`) when `--offline` is active.
+- Identify advisory source, reference URL, fixed version, and data freshness UTC timestamp.
+- Distinguish vulnerable, not known vulnerable (`ADVISORY_CHECK_COMPLETE`), and unavailable advisory data (`ADVISORY_DATA_UNAVAILABLE`).
 - Do not silently update dependencies.
-- Make network access explicit and support offline mode.
+- Make network access explicit and support `--offline` mode.
 
 ## 8. Configuration Auditor policy
 
