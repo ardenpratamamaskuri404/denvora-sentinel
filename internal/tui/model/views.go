@@ -598,9 +598,7 @@ func (m Model) renderDomain(width, bodyAvailH int) string {
 			} else if eng.DurationMs > 0 {
 				summaryLine += fmt.Sprintf(" (%dms)", eng.DurationMs)
 			}
-			for _, wLine := range wrapText(summaryLine, innerTextW) {
-				reportLines = append(reportLines, wLine)
-			}
+			reportLines = append(reportLines, wrapText(summaryLine, innerTextW)...)
 			for _, d := range eng.Details {
 				for _, wLine := range wrapText("      - "+styles.SanitizeText(d), innerTextW) {
 					reportLines = append(reportLines, m.theme.Muted.Render(wLine))
@@ -616,18 +614,14 @@ func (m Model) renderDomain(width, bodyAvailH int) string {
 	} else {
 		for _, f := range domFindings {
 			head := fmt.Sprintf("  %s %s — %s", m.theme.SeverityLabel(f.Severity), f.RuleID, styles.SanitizeText(f.Title))
-			for _, wLine := range wrapText(head, innerTextW) {
-				reportLines = append(reportLines, wLine)
-			}
+			reportLines = append(reportLines, wrapText(head, innerTextW)...)
 			if f.Evidence != "" {
 				for _, wLine := range wrapText("      Evidence: "+styles.SanitizeText(f.Evidence), innerTextW) {
 					reportLines = append(reportLines, m.theme.Muted.Render(wLine))
 				}
 			}
 			if f.Remediation != "" {
-				for _, wLine := range wrapText("      Fix:      "+styles.SanitizeText(f.Remediation), innerTextW) {
-					reportLines = append(reportLines, wLine)
-				}
+				reportLines = append(reportLines, wrapText("      Fix:      "+styles.SanitizeText(f.Remediation), innerTextW)...)
 			}
 		}
 	}
@@ -639,9 +633,7 @@ func (m Model) renderDomain(width, bodyAvailH int) string {
 				styles.SanitizeText(t.Name),
 				"["+styles.SanitizeText(t.Category)+"]",
 				styles.SanitizeText(t.Evidence))
-			for _, wLine := range wrapText(line, innerTextW) {
-				reportLines = append(reportLines, wLine)
-			}
+			reportLines = append(reportLines, wrapText(line, innerTextW)...)
 		}
 	}
 
