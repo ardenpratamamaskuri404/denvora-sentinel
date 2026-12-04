@@ -99,3 +99,37 @@ func TestWriteTextFormatsFindingsAndDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteTextFormatsDomainAssessment(t *testing.T) {
+	rep := findings.Report{
+		SchemaVersion: findings.SchemaVersion,
+		Scan: findings.Scan{
+			ID:      "scn_dom",
+			Target:  "example.com",
+			Modules: []string{"domain"},
+		},
+		DomainAssessment: &findings.DomainAssessment{
+			Target:      "example.com",
+			Kind:        "domain",
+			Verdict:     "SAFE",
+			RiskScore:   0,
+			ResolvedIPs: []string{"93.184.216.34"},
+			Engines: []findings.DomainEngineSummary{
+				{Name: "lexical", Status: "PASS", Summary: "No lexical issues"},
+			},
+			TechStack: []findings.TechFingerprint{
+				{Name: "Cloudflare", Category: "CDN / WAF", Evidence: "Header: CF-Ray", Confidence: "high"},
+			},
+		},
+	}
+	var buf bytes.Buffer
+	if err := WriteText(&buf, rep, TextOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"Verdict:  SAFE", "93.184.216.34", "Inspection Engines:", "Cloudflare", "CDN / WAF"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected domain report text to contain %q:\n%s", want, out)
+		}
+	}
+}
