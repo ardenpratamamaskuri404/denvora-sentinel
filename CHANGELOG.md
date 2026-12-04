@@ -6,7 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Future `v1.5`–`v3.0` cybersecurity suite expansions (see [docs/ROADMAP.md](docs/ROADMAP.md)).
+
+## [1.0.0] - 2026-12-04
+
 ### Added
+- **v1.0 Stable Core Release:** Frozen CLI contract regression tests (`TestV10CLIContractFreeze`), automated multi-platform GitHub Release packaging workflow (`.github/workflows/release.yml` generating `tar.gz`/`zip` bundles with `LICENSE`/`NOTICE`/`README.md` + `SHA256SUMS`), and production installation & quickstart guides (`README.md`).
 - **v0.8 Quality & Release Candidate QA:** Large-repository performance tests & benchmarks (`internal/app/perf_test.go`, 500-file multi-language traversal + vendor/binary/>2 MiB guards), full 7-tab multi-size TUI verification (`internal/tui/model/model_test.go`), third-party permissive license attribution audit (`NOTICE`), Threat Model hardening (`TM-06` strict CSP `script-src 'none'` meta tag on HTML reports, `TM-07` `0700`/`0600` SQLite history permissions), and documented Supported Environments & Known Limitations (`docs/USAGE-AND-WORKFLOW.md`).
 - **v0.7 Reporting, SQLite History, SARIF & Policy Gates:** Pure-Go SQLite persistence (`internal/storage` via `modernc.org/sqlite`) storing sanitized scan metadata, redacted findings, retention pruning, and `DVS_DB_PATH` override; **SARIF 2.1.0** (`internal/report/sarif.go`) and accessible self-contained offline **HTML5** (`internal/report/html.go`) exporters across `dvs scan`/`secrets`/`audit-config`/`deps`/`code`/`git-history`/`domain`/`url` and `dvs report`; live `dvs history`, `dvs history clear --before <dur> --yes`, `dvs findings --scan-id --severity`, and `dvs init` (`.dvs.yaml` scaffolding) commands; updated `LocalService` snapshot persistence & TUI `Reports` view.
 - **v0.6 Code Security Analyzer & Git History:** Embedded scoped Go/JS/TS/Python code security catalog (`rules/code.yaml`, 12 RE2 rules with explicit `[Heuristic]` labels and confidence levels), `internal/scanner/codeaudit` with comment-line, `yaml.SafeLoader` false-positive, inline `dvs:ignore`, and `*_test.go` confidence-downgrade handling plus `testdata/sample-code/` fixtures; Git commit-history & diff secret scanner (`internal/scanner/githistory`) with mandatory pre-output redaction (`secrets.BuildEvidence`) and optional pre-commit hook helper (`--print-hook`, `--install-hook`); wired `dvs code <path>`, `dvs git-history [path]`, and `dvs scan <path>`.

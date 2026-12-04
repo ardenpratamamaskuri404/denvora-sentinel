@@ -17,7 +17,7 @@
 
 **Denvora Sentinel** (`dvs`) is an open-source, cross-platform cybersecurity toolkit designed to inspect local software repositories, surface risky configuration or dependency patterns, detect exposed secrets, and evaluate domain/URL safety across transparent defensive engines — directly from your terminal.
 
-> **Project Status:** **`v0.8` Release Candidate (`RC`)** (`Phase 0` through `v0.8` complete: all core scanners, pure-Go SQLite history, JSON/HTML/SARIF 2.1.0 exports, `dvs init`, multi-size TUI QA, large-repo benchmarks, license audit, and threat-model verification). Ready for **`v1.0` Stable Core Release** ([docs/ROADMAP.md](docs/ROADMAP.md)).
+> **Project Status:** **`v1.0.0` Stable Core Release** (`Phase 0` through `v1.0` complete — cross-platform CLI & Bubble Tea TUI toolkit ready for production use). Long-term expansions (`v1.5`–`v3.0`) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
@@ -58,7 +58,48 @@ Read the full walkthrough in [docs/USAGE-AND-WORKFLOW.md](docs/USAGE-AND-WORKFLO
 
 ---
 
-## Planned CLI & TUI Usage
+## Installation
+
+### Option 1: Prebuilt Release Binaries (Recommended)
+
+Download the archive for your OS/architecture from [GitHub Releases](https://github.com/ardenpratamamaskuri404/denvora-sentinel/releases) (`linux/amd64`, `linux/arm64`, `windows/amd64`, `darwin/amd64`, `darwin/arm64`), verify checksums against `SHA256SUMS`, and add `dvs` to your `PATH`:
+
+```bash
+# Linux / macOS checksum verification & install
+sha256sum -c SHA256SUMS --ignore-missing
+tar -xzf denvora-sentinel_1.0.0_linux_amd64.tar.gz
+sudo mv dvs /usr/local/bin/dvs
+dvs version
+```
+
+On Windows PowerShell:
+
+```powershell
+Get-FileHash .\denvora-sentinel_1.0.0_windows_amd64.zip -Algorithm SHA256
+Expand-Archive .\denvora-sentinel_1.0.0_windows_amd64.zip -DestinationPath $env:USERPROFILE\bin
+$env:Path += ";$env:USERPROFILE\bin"
+dvs.exe version
+```
+
+### Option 2: Install via Go Toolchain (`Go 1.26+`, no CGO required)
+
+```bash
+go install github.com/ardenpratamamaskuri404/denvora-sentinel/cmd/dvs@v1.0.0
+dvs version
+```
+
+### Option 3: Build From Source
+
+```bash
+git clone https://github.com/ardenpratamamaskuri404/denvora-sentinel.git
+cd denvora-sentinel
+go build -trimpath -o dvs ./cmd/dvs
+./dvs version
+```
+
+---
+
+## Quickstart (CLI & TUI Usage)
 
 Launch the interactive terminal interface:
 
@@ -120,7 +161,7 @@ Denvora Sentinel follows a disciplined, milestone-driven release strategy where 
 | **v0.6** | Code & Git History *(Done)* | Scoped language rules with heuristic labeling + `dvs git-history` commit leak scanning |
 | **v0.7** | History, HTML & SARIF *(Done)* | Pure-Go SQLite history, HTML reports, SARIF 2.1.0, `--fail-on` CI gates, `dvs init` |
 | **v0.8** | Release Candidate *(Done)* | Large-repo benchmarks, multi-size TUI verification, cross-platform release builds, threat review |
-| **v1.0** | Stable Core Release | Frozen CLI/report contracts, signed release binaries, changelog, and public release notes |
+| **v1.0** | Stable Core Release *(Done)* | Frozen CLI/report contracts, automated release packages (`SHA256SUMS`), install guide, changelog |
 | **v1.5–v3.0** | Long-Term Cybersecurity Suite | AST SAST & SBOM (`v1.5`), IaC/Container/Cloud (`v2.0`), Host Hardening/YARA/Logs (`v2.5`), Plugin SDK (`v3.0`) |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AUDIT-REPORT.md](docs/AUDIT-REPORT.md) for full acceptance criteria and technical details.
@@ -129,7 +170,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AUDIT-REPORT.md](docs/AUDIT-REP
 
 ## Technology Stack
 
-- **Core Language:** Go (`1.24+`)
+- **Core Language:** Go (`1.26+`, `CGO_ENABLED=0`)
 - **CLI Framework:** Cobra
 - **Interactive TUI:** Bubble Tea, Lipgloss, Bubbles
 - **Local Persistence:** Pure-Go SQLite (optional, sanitized metadata only)
