@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -19,6 +20,9 @@ import (
 const maxHTTPBodyBytes = 256 * 1024 // 256 KiB cap per TM-09
 
 var htmlGeneratorRe = regexp.MustCompile(`(?is)<meta\s+[^>]*name=["']generator["'][^>]*content=["']([^"']{1,80})["']`)
+var hiddenIframeRe = regexp.MustCompile(`(?is)<iframe\b[^>]*?(?:width=["']?0["']?|height=["']?0["']?|display\s*:\s*none)[^>]*src=["'](https?://[^"'\s>]+)["']`)
+var formActionRe = regexp.MustCompile(`(?is)<form\b[^>]*action=["'](https?://[^"'\s>]+)["']`)
+var metaRefreshExternalRe = regexp.MustCompile(`(?is)<meta\b[^>]*http-equiv=["']refresh["'][^>]*content=["'][^"']*url=(https?://[^"'\s>]+)["']`)
 
 // HTTPConfig configures optional HTTP/tech probe settings.
 type HTTPConfig struct {
@@ -119,12 +123,20 @@ func AnalyzeHTTPAndTech(ctx context.Context, target Target, cfg HTTPConfig) HTTP
 	impact := 0
 
 	httpDetails = append(httpDetails, fmt.Sprintf("Status: HTTP %d", resp.StatusCode))
+	if ct := strings.TrimSpace(resp.Header.Get("Content-Type")); ct != "" {
+		httpDetails = append(httpDetails, "Content-Type: "+ct)
+	}
 	if finalURL != "" && finalURL != target.ProbeURL {
 		httpDetails = append(httpDetails, "Final URL: "+finalURL)
 	}
 	if len(chain) > 0 {
 		httpDetails = append(httpDetails, fmt.Sprintf("Redirects (%d): %s", len(chain), strings.Join(chain, " -> ")))
 	}
+
+	payloadFindings, payloadImpact, payloadDetails := inspectPayloadAndScriptRisks(target, resp.Header, finalURL, bodyStr)
+	impact += payloadImpact
+	list = append(list, payloadFindings...)
+	httpDetails = append(httpDetails, payloadDetails...)
 
 	// Check HTTPS -> HTTP downgrade redirect.
 	if target.Scheme == "https" && strings.HasPrefix(strings.ToLower(finalURL), "http://") {
@@ -143,18 +155,24 @@ func AnalyzeHTTPAndTech(ctx context.Context, target Target, cfg HTTPConfig) HTTP
 
 	// Check passive security headers.
 	headers := resp.Header
+	presentHeaders := make([]string, 0, 4)
 	missingHeaders := make([]string, 0, 4)
-	if strings.HasPrefix(strings.ToLower(finalURL), "https://") && headers.Get("Strict-Transport-Security") == "" {
-		missingHeaders = append(missingHeaders, "Strict-Transport-Security")
+	if strings.HasPrefix(strings.ToLower(finalURL), "https://") {
+		if headers.Get("Strict-Transport-Security") != "" {
+			presentHeaders = append(presentHeaders, "Strict-Transport-Security")
+		} else {
+			missingHeaders = append(missingHeaders, "Strict-Transport-Security")
+		}
 	}
-	if headers.Get("Content-Security-Policy") == "" {
-		missingHeaders = append(missingHeaders, "Content-Security-Policy")
+	for _, hName := range []string{"Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options"} {
+		if headers.Get(hName) != "" {
+			presentHeaders = append(presentHeaders, hName)
+		} else {
+			missingHeaders = append(missingHeaders, hName)
+		}
 	}
-	if headers.Get("X-Frame-Options") == "" {
-		missingHeaders = append(missingHeaders, "X-Frame-Options")
-	}
-	if headers.Get("X-Content-Type-Options") == "" {
-		missingHeaders = append(missingHeaders, "X-Content-Type-Options")
+	if len(presentHeaders) > 0 {
+		httpDetails = append(httpDetails, "Present security headers: "+strings.Join(presentHeaders, ", "))
 	}
 
 	if len(missingHeaders) >= 3 {
@@ -341,4 +359,150 @@ func fingerprintHTTPTech(headers http.Header, body string) []TechSignature {
 	}
 
 	return out
+}
+
+func inspectPayloadAndScriptRisks(target Target, headers http.Header, finalURL, body string) ([]findings.Finding, int, []string) {
+	var list []findings.Finding
+	var details []string
+	impact := 0
+
+	lowerCT := strings.ToLower(headers.Get("Content-Type"))
+	lowerDisp := strings.ToLower(headers.Get("Content-Disposition"))
+	lowerURL := strings.ToLower(finalURL)
+	if lowerURL == "" {
+		lowerURL = strings.ToLower(target.ProbeURL)
+	}
+	lowerBody := strings.ToLower(body)
+
+	// 1. Executable / binary dropper payload check.
+	isExecMime := strings.Contains(lowerCT, "application/x-msdownload") ||
+		strings.Contains(lowerCT, "application/x-dosexec") ||
+		strings.Contains(lowerCT, "application/x-executable") ||
+		strings.Contains(lowerCT, "application/vnd.microsoft.portable-executable") ||
+		strings.Contains(lowerCT, "application/hta")
+	dropperExts := []string{".exe", ".msi", ".scr", ".bat", ".cmd", ".ps1", ".vbs", ".hta", ".apk", ".iso"}
+	matchedExt := ""
+	cleanURLPath := strings.SplitN(lowerURL, "?", 2)[0]
+	for _, ext := range dropperExts {
+		if strings.HasSuffix(cleanURLPath, ext) || strings.Contains(lowerDisp, ext) {
+			matchedExt = ext
+			break
+		}
+	}
+	if isExecMime || matchedExt != "" {
+		impact += 40
+		ev := fmt.Sprintf("content_type=%q ext=%q final_url=%s", lowerCT, matchedExt, finalURL)
+		details = append(details, "Executable payload detected: "+ev)
+		list = append(list, newDomainFinding(
+			"DOM-HTTP-EXECUTABLE-PAYLOAD",
+			target.Raw,
+			"URL serves executable binary or script dropper payload",
+			"Direct executable MIME types or installer/script downloads are a primary delivery mechanism for drive-by malware and trojans.",
+			findings.SeverityHigh,
+			findings.ConfidenceHigh,
+			ev,
+			"Do not execute downloaded binaries unless cryptographically attested by a trusted publisher.",
+		))
+	}
+
+	// 2. Hidden zero-size/offscreen external iframe check.
+	if m := hiddenIframeRe.FindStringSubmatch(body); len(m) == 2 && !sameHost(m[1], target.Host) {
+		impact += 30
+		ev := "hidden_iframe_src=" + m[1]
+		details = append(details, "Hidden external iframe: "+ev)
+		list = append(list, newDomainFinding(
+			"DOM-HTTP-HIDDEN-IFRAME",
+			target.Raw,
+			"Hidden zero-dimension external iframe detected in HTML",
+			"Invisible iframes pointing to external third-party hosts are commonly used by exploit kits, malvertising, and drive-by malware loaders.",
+			findings.SeverityHigh,
+			findings.ConfidenceMedium,
+			ev,
+			"Inspect page HTML and block untrusted third-party framing targets.",
+		))
+	}
+
+	// 3. Cross-origin password credential harvesting form check.
+	if strings.Contains(lowerBody, `type="password"`) || strings.Contains(lowerBody, `type='password'`) {
+		if m := formActionRe.FindStringSubmatch(body); len(m) == 2 && !sameHost(m[1], target.Host) {
+			impact += 35
+			ev := "password_form_external_action=" + m[1]
+			details = append(details, "Cross-origin password submission: "+ev)
+			list = append(list, newDomainFinding(
+				"DOM-HTTP-CREDENTIAL-EXFIL",
+				target.Raw,
+				"Password form submits credentials to a different external host",
+				"Pages collecting passwords and posting directly to an unrelated domain are strong indicators of phishing credential harvesters.",
+				findings.SeverityHigh,
+				findings.ConfidenceHigh,
+				ev,
+				"Verify login form target origin before entering any credentials.",
+			))
+		}
+	}
+
+	// 4. Obfuscated JavaScript loader or immediate external meta-refresh redirect.
+	if strings.Contains(lowerBody, "eval(atob(") || strings.Contains(lowerBody, "document.write(unescape(") {
+		impact += 20
+		details = append(details, "Obfuscated JS loader pattern (eval(atob / unescape))")
+		list = append(list, newDomainFinding(
+			"DOM-HTTP-OBFUSCATED-LOADER",
+			target.Raw,
+			"Obfuscated script evaluation pattern (eval(atob / unescape))",
+			"Dynamic base64/unescaped code evaluation in HTML often conceals malicious skimmers, redirects, or dropper payloads.",
+			findings.SeverityMedium,
+			findings.ConfidenceMedium,
+			"obfuscated_js=eval(atob/unescape)",
+			"Audit inline scripts cleanly and enforce strict Content-Security-Policy without unsafe-eval.",
+		))
+	} else if m := metaRefreshExternalRe.FindStringSubmatch(body); len(m) == 2 && !sameHost(m[1], target.Host) {
+		impact += 15
+		ev := "meta_refresh_external=" + m[1]
+		details = append(details, "External meta-refresh redirect: "+ev)
+		list = append(list, newDomainFinding(
+			"DOM-HTTP-OBFUSCATED-LOADER",
+			target.Raw,
+			"HTML meta-refresh automatically redirects to a different external host",
+			"Meta-refresh client redirects to third-party domains bypass server redirect inspection and are frequently used in phishing chains.",
+			findings.SeverityMedium,
+			findings.ConfidenceMedium,
+			ev,
+			"Verify destination URL before allowing automatic redirects.",
+		))
+	}
+
+	// 5. Known client-side cryptominer scripts.
+	for _, sig := range []string{"coinhive.min.js", "cryptonight.wasm", "minero.cc"} {
+		if strings.Contains(lowerBody, sig) {
+			impact += 35
+			ev := "cryptominer_sig=" + sig
+			details = append(details, "Browser cryptominer script: "+ev)
+			list = append(list, newDomainFinding(
+				"DOM-HTTP-CRYPTOMINER",
+				target.Raw,
+				"Unauthorized browser cryptominer signature detected",
+				"Page references known browser cryptojacking scripts that hijack visitor CPU resources.",
+				findings.SeverityHigh,
+				findings.ConfidenceHigh,
+				ev,
+				"Remove cryptominer scripts and audit compromised frontend assets.",
+			))
+			break
+		}
+	}
+
+	if len(list) == 0 {
+		details = append(details, "Payload & Script Inspection: 0 executable/skimmer/phishing-form indicators found")
+	}
+	return list, impact, details
+}
+
+func sameHost(candidateURL, baseHost string) bool {
+	u, err := url.Parse(strings.TrimSpace(candidateURL))
+	if err != nil {
+		return false
+	}
+	h := strings.ToLower(strings.TrimPrefix(u.Hostname(), "www."))
+	b := strings.ToLower(strings.TrimPrefix(baseHost, "www."))
+	return h != "" && h == b
 }
